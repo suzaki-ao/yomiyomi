@@ -145,15 +145,67 @@
       </button>
 
       <!-- 予約キュー件数バッジ（予約があるとき表示） -->
-      <span id="speechQueueBadge" class="hidden bg-amber-400 text-amber-950 text-xs font-extrabold px-2 py-1 rounded-xl shadow-sm">
+      <span id="speechQueueBadge" class="hidden bg-amber-400 text-amber-950 text-xs font-extrabold px-2 py-1 rounded-xl shadow-sm cursor-pointer" title="クリックで予約欄・履歴をひらく">
         待機: 0件
       </span>
+
+      <!-- 一時停止 / 再開ボタン -->
+      <button id="btnPauseResumeSpeak" type="button" class="hidden bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-bold px-3 py-1.5 rounded-xl shadow-sm flex items-center gap-1 transition" title="読み上げを一時停止・再開します">
+        <span id="pauseResumeIcon">⏸</span>
+        <span id="pauseResumeLabel" class="hidden sm:inline">一時停止</span>
+      </button>
 
       <!-- 停止ボタン -->
       <button id="btnStopSpeak" type="button" class="bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-bold px-3 py-1.5 rounded-xl shadow-sm flex items-center gap-1 transition">
         <span>⏹</span>
         <span class="hidden sm:inline">とめる</span>
       </button>
+
+      <!-- 予約欄・読み上げ履歴パネル切替ボタン -->
+      <div class="relative">
+        <button id="btnToggleQueueHistoryPanel" type="button" class="bg-sky-100 hover:bg-sky-200 text-sky-950 border border-sky-300 text-xs sm:text-sm font-bold px-2.5 py-1.5 rounded-xl flex items-center gap-1 transition" title="読み上げ予約欄と読み上げ履歴を表示します">
+          <span>📋</span>
+          <span class="hidden md:inline">予約・履歴</span>
+          <span id="queueHistoryCountPill" class="hidden bg-sky-700 text-white text-[10px] font-extrabold px-1.5 py-0.2 rounded-full">0</span>
+        </button>
+
+        <!-- 予約欄＆読み上げ履歴 ポップオーバーパネル -->
+        <div id="queueHistoryPanel" class="hidden absolute right-0 mt-1.5 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border-2 border-slate-300 p-3.5 z-50 text-xs space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+            <div class="flex items-center gap-1.5">
+              <button type="button" data-qh-tab="queue" class="qh-tab-btn px-2.5 py-1 rounded-lg bg-blue-600 text-white font-extrabold text-xs">
+                ⏭️ 予約欄 (<span id="qhQueueTabCount">0</span>)
+              </button>
+              <button type="button" data-qh-tab="history" class="qh-tab-btn px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs">
+                🕒 読み上げ履歴 (<span id="qhHistoryTabCount">0</span>)
+              </button>
+            </div>
+            <button id="btnCloseQueueHistoryPanel" type="button" class="text-slate-400 hover:text-slate-700 font-bold text-sm px-1">✕</button>
+          </div>
+
+          <!-- タブ1：予約欄（1→2連続予約の待機リスト＆削除） -->
+          <div id="qhQueueSection" class="space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold text-slate-500">次に順番に読み上げる予約リスト</span>
+              <button id="btnClearAllQueue" type="button" class="text-[11px] font-bold text-rose-600 hover:underline">すべて削除</button>
+            </div>
+            <div id="speechQueueListEl" class="max-h-60 overflow-y-auto space-y-1.5 pr-0.5">
+              <p class="text-center text-slate-400 py-6 text-xs">現在予約されている項目はありません</p>
+            </div>
+          </div>
+
+          <!-- タブ2：読み上げ履歴（PDFを変更すると自動クリア） -->
+          <div id="qhHistorySection" class="hidden space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold text-slate-500">読み上げた履歴（新しいPDFでリセット）</span>
+              <button id="btnClearSpeechHistory" type="button" class="text-[11px] font-bold text-rose-600 hover:underline">履歴を消す</button>
+            </div>
+            <div id="speechHistoryListEl" class="max-h-60 overflow-y-auto space-y-1.5 pr-0.5">
+              <p class="text-center text-slate-400 py-6 text-xs">まだ読み上げ履歴はありません</p>
+            </div>
+          </div>
+        </div>
+      </div>
 
       <!-- LDサポート（カラーオーバーレイ＆ルーラー）切替 -->
       <button id="btnToggleLdAssist" type="button" class="bg-purple-100 hover:bg-purple-200 text-purple-900 border border-purple-300 text-xs sm:text-sm font-bold px-2.5 py-1.5 rounded-xl flex items-center gap-1 transition" title="読みやすさ補助（色フィルター・ガイド線・英語音声設定）">
@@ -920,8 +972,11 @@
       selection: null, // { paneType, pageIdx, startIdx, endIdx, orderedWords }
       queuedSelections: [], // 連続予約されている選択範囲リスト（青い待機枠表示用）
       speechQueue: [],      // 1→2順番再生キュー
+      speechHistory: [],    // 読み上げ履歴（PDF新規変更でクリア）
       isSpeakingNow: false,
-      activeSpokenWord: null,
+      isPausedNow: false,
+      activePauseTimer: null,
+      activePauseRemainingCallback: null,
       speechRunId: 0,
       fallbackHighlightTimer: null,
 
@@ -1068,11 +1123,14 @@
         }
 
         if (mode === 'new' || appState.pages.length === 0) {
+          stopSpeech();
           appState.pages = newPages;
           appState.currentPageIndex = 0;
           appState.pinnedPageIndex = null;
           appState.isSplitPinOpen = false;
           appState.selection = null;
+          appState.speechHistory = [];
+          renderQueueAndHistoryUI();
           pendingStartIndex = 0;
         } else {
           pendingStartIndex = appState.pages.length;
@@ -1307,10 +1365,13 @@
         { id: generateId(), baseCanvas: c2, inkStrokes: [], width: 1000, height: 1350, ocrWords: [], ocrDone: false, pinned: false, annotations: [] },
         { id: generateId(), baseCanvas: c3, inkStrokes: [], width: 1000, height: 1350, ocrWords: [], ocrDone: false, pinned: false, annotations: [] }
       ];
+      stopSpeech();
       appState.currentPageIndex = 0;
       appState.pinnedPageIndex = null;
       appState.isSplitPinOpen = false;
       appState.selection = null;
+      appState.speechHistory = [];
+      renderQueueAndHistoryUI();
       appState.direction = 'horizontal';
       $('docDirectionSelect').value = 'horizontal';
 
@@ -3076,7 +3137,14 @@
       appState.speechQueue = [];
       appState.queuedSelections = [];
       appState.isSpeakingNow = false;
+      appState.isPausedNow = false;
+      if (appState.activePauseTimer) {
+        clearTimeout(appState.activePauseTimer);
+        appState.activePauseTimer = null;
+      }
+      appState.activePauseRemainingCallback = null;
       updateSpeechQueueBadge();
+      updatePauseResumeButtonUI();
       if ('speechSynthesis' in window) {
         window.speechSynthesis.cancel();
       }
@@ -3091,15 +3159,168 @@
       }
     }
 
+    function updatePauseResumeButtonUI() {
+      const btn = $('btnPauseResumeSpeak');
+      const icon = $('pauseResumeIcon');
+      const label = $('pauseResumeLabel');
+      if (!btn || !icon || !label) return;
+      if (!appState.isSpeakingNow) {
+        btn.classList.add('hidden');
+        return;
+      }
+      btn.classList.remove('hidden');
+      if (appState.isPausedNow) {
+        btn.className = 'bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold px-3 py-1.5 rounded-xl shadow-sm flex items-center gap-1 transition';
+        icon.textContent = '▶';
+        label.textContent = '再開';
+      } else {
+        btn.className = 'bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-bold px-3 py-1.5 rounded-xl shadow-sm flex items-center gap-1 transition';
+        icon.textContent = '⏸';
+        label.textContent = '一時停止';
+      }
+    }
+
+    function togglePauseResumeSpeech() {
+      if (!appState.isSpeakingNow || !('speechSynthesis' in window)) return;
+      if (!appState.isPausedNow) {
+        appState.isPausedNow = true;
+        window.speechSynthesis.pause();
+        if (appState.activePauseTimer) {
+          clearTimeout(appState.activePauseTimer);
+          appState.activePauseTimer = null;
+        }
+        updatePauseResumeButtonUI();
+        showToast('読み上げを一時停止しました', 1500);
+      } else {
+        appState.isPausedNow = false;
+        window.speechSynthesis.resume();
+        if (appState.activePauseRemainingCallback) {
+          const cb = appState.activePauseRemainingCallback;
+          appState.activePauseRemainingCallback = null;
+          cb();
+        }
+        updatePauseResumeButtonUI();
+        showToast('読み上げを再開しました', 1500);
+      }
+    }
+
+    $('btnPauseResumeSpeak').addEventListener('click', togglePauseResumeSpeech);
+
     function updateSpeechQueueBadge() {
       const badge = $('speechQueueBadge');
-      if (!badge) return;
       const count = appState.speechQueue.length;
-      if (count > 0) {
-        badge.textContent = `次を予約中: ${count}件`;
-        badge.classList.remove('hidden');
+      if (badge) {
+        if (count > 0) {
+          badge.textContent = `待機: ${count}件`;
+          badge.classList.remove('hidden');
+        } else {
+          badge.classList.add('hidden');
+        }
+      }
+      const pill = $('queueHistoryCountPill');
+      if (pill) {
+        if (count > 0) {
+          pill.textContent = String(count);
+          pill.classList.remove('hidden');
+        } else {
+          pill.classList.add('hidden');
+        }
+      }
+      renderQueueAndHistoryUI();
+    }
+
+    function addSpeechHistoryEntry(text, pageIdx = null) {
+      const cleaned = (text || '').trim();
+      if (!cleaned) return;
+      const now = new Date();
+      const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      appState.speechHistory.unshift({
+        id: generateId(),
+        text: cleaned,
+        pageIdx,
+        timeStr
+      });
+      if (appState.speechHistory.length > 60) {
+        appState.speechHistory.pop();
+      }
+      renderQueueAndHistoryUI();
+    }
+
+    function removeQueueItemAt(index) {
+      if (index < 0 || index >= appState.speechQueue.length) return;
+      const removed = appState.speechQueue.splice(index, 1)[0];
+      if (removed && removed.selectionSnapshot) {
+        appState.queuedSelections = appState.queuedSelections.filter(s => s !== removed.selectionSnapshot);
+      }
+      updateSpeechQueueBadge();
+      drawOcrWordGuidesForPane('primary', appState.currentPageIndex);
+      if (appState.isSplitPinOpen && appState.pinnedPageIndex !== null) {
+        drawOcrWordGuidesForPane('pinned', appState.pinnedPageIndex);
+      }
+      showToast('予約を1件削除しました', 1500);
+    }
+
+    function renderQueueAndHistoryUI() {
+      const qCountEl = $('qhQueueTabCount');
+      const hCountEl = $('qhHistoryTabCount');
+      const qListEl = $('speechQueueListEl');
+      const hListEl = $('speechHistoryListEl');
+      if (!qListEl || !hListEl) return;
+
+      if (qCountEl) qCountEl.textContent = String(appState.speechQueue.length);
+      if (hCountEl) hCountEl.textContent = String(appState.speechHistory.length);
+
+      // 予約リスト描画
+      if (appState.speechQueue.length === 0) {
+        qListEl.innerHTML = '<p class="text-center text-slate-400 py-6 text-xs">現在予約されている項目はありません</p>';
       } else {
-        badge.classList.add('hidden');
+        qListEl.innerHTML = '';
+        appState.speechQueue.forEach((item, idx) => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between gap-2 bg-amber-50 border border-amber-200 rounded-xl px-2.5 py-2';
+          const pageBadge = item.pageIdx !== null && item.pageIdx !== undefined ? `<span class="text-[10px] font-extrabold bg-amber-200 text-amber-950 px-1.5 py-0.5 rounded mr-1">${item.pageIdx + 1}P</span>` : '';
+          row.innerHTML = `
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center mb-0.5">
+                <span class="text-[10px] font-extrabold text-amber-800 mr-1.5">#${idx + 1}</span>
+                ${pageBadge}
+              </div>
+              <p class="text-xs font-ud text-slate-800 truncate" title="${item.text.replace(/"/g, '&quot;')}">${item.text}</p>
+            </div>
+            <button type="button" class="del-queue-btn shrink-0 bg-white hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-lg px-2 py-1 text-xs font-bold" title="この予約を削除">✕</button>
+          `;
+          row.querySelector('.del-queue-btn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            removeQueueItemAt(idx);
+          });
+          qListEl.appendChild(row);
+        });
+      }
+
+      // 読み上げ履歴描画
+      if (appState.speechHistory.length === 0) {
+        hListEl.innerHTML = '<p class="text-center text-slate-400 py-6 text-xs">まだ読み上げ履歴はありません</p>';
+      } else {
+        hListEl.innerHTML = '';
+        appState.speechHistory.forEach((entry) => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between gap-2 bg-slate-50 hover:bg-blue-50 border border-slate-200 rounded-xl px-2.5 py-2 transition cursor-pointer';
+          const pageBadge = entry.pageIdx !== null && entry.pageIdx !== undefined ? `<span class="text-[10px] font-extrabold bg-blue-100 text-blue-900 px-1.5 py-0.5 rounded mr-1">${entry.pageIdx + 1}P</span>` : '';
+          row.innerHTML = `
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1 mb-0.5">
+                ${pageBadge}
+                <span class="text-[10px] text-slate-400 font-mono">${entry.timeStr}</span>
+              </div>
+              <p class="text-xs font-ud text-slate-800 line-clamp-2">${entry.text}</p>
+            </div>
+            <button type="button" class="replay-hist-btn shrink-0 bg-blue-600 hover:bg-blue-700 text-white rounded-lg px-2 py-1 text-[11px] font-bold" title="もう一度読み上げる">🔊</button>
+          `;
+          row.addEventListener('click', () => {
+            speakTextFluent(entry.text, null, null, entry.pageIdx, null);
+          });
+          hListEl.appendChild(row);
+        });
       }
     }
 
@@ -3134,6 +3355,7 @@
         appState.speechRunId++;
         appState.speechQueue = [];
         appState.queuedSelections = [];
+        appState.isPausedNow = false;
         window.speechSynthesis.cancel();
       }
 
@@ -3144,7 +3366,10 @@
       const { text, overrideRate, wordSlice, pageIdx } = item;
       const runId = ++appState.speechRunId;
       appState.isSpeakingNow = true;
+      appState.isPausedNow = false;
       updateSpeechQueueBadge();
+      updatePauseResumeButtonUI();
+      addSpeechHistoryEntry(text, pageIdx);
 
       if ($('spokenTextInput')) $('spokenTextInput').value = text;
 
@@ -3234,11 +3459,22 @@
 
         // 日本語音声など onboundary が発火しない環境用のタイマー補完
         if (appState.fallbackHighlightTimer) clearInterval(appState.fallbackHighlightTimer);
-        const startTime = Date.now();
+        let elapsedMs = 0;
+        let lastTick = Date.now();
         const estDurationMs = Math.max(300, (chunk.text.length * 145) / rate);
         appState.fallbackHighlightTimer = setInterval(() => {
-          if (runId !== appState.speechRunId || boundaryFired) return;
-          const progress = Math.min(0.98, (Date.now() - startTime) / estDurationMs);
+          const nowTick = Date.now();
+          if (runId !== appState.speechRunId || boundaryFired) {
+            lastTick = nowTick;
+            return;
+          }
+          if (appState.isPausedNow) {
+            lastTick = nowTick;
+            return;
+          }
+          elapsedMs += (nowTick - lastTick);
+          lastTick = nowTick;
+          const progress = Math.min(0.98, elapsedMs / estDurationMs);
           highlightAtCharOffset(chunkStartChar + Math.floor(chunk.text.length * progress));
         }, 90);
 
@@ -3251,20 +3487,22 @@
           consumedCharsBeforeChunk += chunk.text.length;
           chunkIdx++;
           const pauseMs = chunk.pauseAfterMs || 0;
+          const proceedNext = () => {
+            if (runId !== appState.speechRunId) return;
+            if (appState.isPausedNow) {
+              appState.activePauseRemainingCallback = proceedNext;
+              return;
+            }
+            speakNextChunk();
+          };
           if (pauseMs > 0) {
-            setTimeout(() => {
-              if (runId === appState.speechRunId) speakNextChunk();
+            appState.activePauseTimer = setTimeout(() => {
+              appState.activePauseTimer = null;
+              proceedNext();
             }, pauseMs);
           } else {
-            speakNextChunk();
+            proceedNext();
           }
-        };
-
-        utt.onerror = () => {
-          if (runId !== appState.speechRunId) return;
-          consumedCharsBeforeChunk += chunk.text.length;
-          chunkIdx++;
-          speakNextChunk();
         };
 
         window.speechSynthesis.speak(utt);
@@ -3336,71 +3574,71 @@
       }
     }
 
-    $('rateSlider').addEventListener('input', (e) => {
-      setSpeechRateValue(e.target.value);
+    // 予約欄・読み上げ履歴ポップオーバーの開閉＆タブ切替
+    function setQueueHistoryTab(tabName) {
+      const isQueue = tabName === 'queue';
+      $('qhQueueSection').classList.toggle('hidden', !isQueue);
+      $('qhHistorySection').classList.toggle('hidden', isQueue);
+      document.querySelectorAll('.qh-tab-btn').forEach(btn => {
+        const active = btn.dataset.qhTab === tabName;
+        btn.className = active
+          ? 'qh-tab-btn px-2.5 py-1 rounded-lg bg-blue-600 text-white font-extrabold text-xs'
+          : 'qh-tab-btn px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs';
+      });
+    }
+
+    $('btnToggleQueueHistoryPanel').addEventListener('click', (e) => {
+      e.stopPropagation();
+      $('queueHistoryPanel').classList.toggle('hidden');
+      renderQueueAndHistoryUI();
     });
 
-    if ($('rateNumberInput')) {
-      $('rateNumberInput').addEventListener('input', (e) => {
-        setSpeechRateValue(e.target.value);
-      });
-      $('rateNumberInput').addEventListener('blur', () => {
-        $('rateNumberInput').value = appState.speechRate.toFixed(2);
-      });
-    }
+    $('speechQueueBadge').addEventListener('click', (e) => {
+      e.stopPropagation();
+      setQueueHistoryTab('queue');
+      $('queueHistoryPanel').classList.remove('hidden');
+      renderQueueAndHistoryUI();
+    });
 
-    // 範囲選択読み上げモード切替（1→2連続予約 / なぞって即上書き / 範囲を決めてから読む）
-    function syncSelectReadModeUI() {
-      const isAuto = $('chkAutoSpeakOnSelect').checked;
-      const isQueue = $('chkQueueSpeech') ? $('chkQueueSpeech').checked : true;
-      const btn = $('btnToggleSelectReadMode');
-      const icon = $('selectReadModeIcon');
-      const label = $('selectReadModeLabel');
-      if (!btn || !icon || !label) return;
-      if (isAuto && isQueue) {
-        btn.className = 'bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-300 text-xs font-bold px-2.5 py-1.5 rounded-xl flex items-center gap-1 transition';
-        icon.textContent = '⏭️';
-        label.textContent = '1→2連続予約';
-      } else if (isAuto && !isQueue) {
-        btn.className = 'bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-xs font-bold px-2.5 py-1.5 rounded-xl flex items-center gap-1 transition';
-        icon.textContent = '⚡';
-        label.textContent = '即上書き再生';
-      } else {
-        btn.className = 'bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-400 text-xs font-bold px-2.5 py-1.5 rounded-xl flex items-center gap-1 transition';
-        icon.textContent = '🎯';
-        label.textContent = '選択後に読む';
+    $('btnCloseQueueHistoryPanel').addEventListener('click', () => {
+      $('queueHistoryPanel').classList.add('hidden');
+    });
+
+    document.querySelectorAll('.qh-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => setQueueHistoryTab(btn.dataset.qhTab));
+    });
+
+    $('btnClearAllQueue').addEventListener('click', () => {
+      appState.speechQueue = [];
+      appState.queuedSelections = [];
+      updateSpeechQueueBadge();
+      drawOcrWordGuidesForPane('primary', appState.currentPageIndex);
+      if (appState.isSplitPinOpen && appState.pinnedPageIndex !== null) {
+        drawOcrWordGuidesForPane('pinned', appState.pinnedPageIndex);
       }
-    }
+      showToast('予約リストをすべて削除しました', 1500);
+    });
 
-    if ($('btnToggleSelectReadMode')) {
-      $('btnToggleSelectReadMode').addEventListener('click', () => {
-        const isAuto = $('chkAutoSpeakOnSelect').checked;
-        const isQueue = $('chkQueueSpeech') ? $('chkQueueSpeech').checked : true;
-        if (isAuto && isQueue) {
-          // 1→2連続予約 → 即上書き再生
-          if ($('chkQueueSpeech')) $('chkQueueSpeech').checked = false;
-          showToast('モード変更：新しく選択したら前の読み上げを止めてすぐ読みます');
-        } else if (isAuto && !isQueue) {
-          // 即上書き再生 → 選択後に読む
-          $('chkAutoSpeakOnSelect').checked = false;
-          if ($('chkQueueSpeech')) $('chkQueueSpeech').checked = true;
-          showToast('モード変更：範囲選択・調整してから「▶ 読む」で読み上げます');
-        } else {
-          // 選択後に読む → 1→2連続予約
-          $('chkAutoSpeakOnSelect').checked = true;
-          if ($('chkQueueSpeech')) $('chkQueueSpeech').checked = true;
-          showToast('モード変更：1つ目を最後まで読んでから2つ目を続けて読みます（1→2連続予約）');
-        }
-        syncSelectReadModeUI();
-      });
-    }
+    $('btnClearSpeechHistory').addEventListener('click', () => {
+      appState.speechHistory = [];
+      renderQueueAndHistoryUI();
+      showToast('読み上げ履歴を消去しました', 1500);
+    });
 
-    $('chkAutoSpeakOnSelect').addEventListener('change', syncSelectReadModeUI);
-    if ($('chkQueueSpeech')) $('chkQueueSpeech').addEventListener('change', syncSelectReadModeUI);
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#queueHistoryPanel') && !e.target.closest('#btnToggleQueueHistoryPanel') && !e.target.closest('#speechQueueBadge')) {
+        $('queueHistoryPanel').classList.add('hidden');
+      }
+    });
 
-    // Space / Enter キーでも選択範囲をすぐに読み上げ可能にする
+    // Space キーで読み上げ中の一時停止／再開、未再生時は選択範囲の読み上げ
     window.addEventListener('keydown', (e) => {
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+      if (e.key === ' ' && appState.isSpeakingNow) {
+        e.preventDefault();
+        togglePauseResumeSpeech();
+        return;
+      }
       if ((e.key === ' ' || e.key === 'Enter') && appState.selection) {
         e.preventDefault();
         speakCurrentSelection();
@@ -3464,8 +3702,11 @@
       };
 
       if (mode === 'new' || appState.pages.length === 0) {
+        stopSpeech();
         appState.pages = [newPage];
         appState.currentPageIndex = 0;
+        appState.speechHistory = [];
+        renderQueueAndHistoryUI();
         pendingStartIndex = 0;
       } else {
         pendingStartIndex = appState.pages.length;
