@@ -166,6 +166,52 @@
         <span>💾</span>
         <span class="hidden sm:inline">保存</span>
       </button>
+
+      <!-- ちっちゃな性能パネルボタン -->
+      <div class="relative">
+        <button id="btnTogglePerfPanel" type="button" class="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-[11px] font-bold px-2 py-1.5 rounded-xl flex items-center gap-1 transition" title="PC性能にあわせてOCR速度と画質を調整します">
+          <span>⚙️</span>
+          <span id="perfPresetShortLabel">性能:標準</span>
+        </button>
+
+        <!-- コンパクト性能パネル ポップオーバー -->
+        <div id="perfMiniPanel" class="hidden absolute right-0 mt-1.5 w-64 bg-white rounded-2xl shadow-2xl border-2 border-slate-300 p-3 z-50 text-xs space-y-2.5">
+          <div class="flex items-center justify-between border-b border-slate-200 pb-1.5">
+            <span class="font-extrabold text-slate-800 flex items-center gap-1"><span>⚙️</span><span>PC性能・OCR設定</span></span>
+            <button id="btnClosePerfPanel" type="button" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+          </div>
+          <div id="pcSpecInfoText" class="text-[10px] text-slate-500 bg-slate-50 px-2 py-1 rounded-lg border border-slate-200">
+            検出中...
+          </div>
+          <div>
+            <span class="block text-[11px] font-bold text-slate-700 mb-1">解析モード（速度と精度）</span>
+            <div class="grid grid-cols-3 gap-1">
+              <button type="button" data-perf-preset="fast" class="perf-preset-btn py-1.5 px-1 rounded-lg border border-slate-300 bg-white font-bold text-[11px] text-center">⚡超高速</button>
+              <button type="button" data-perf-preset="balanced" class="perf-preset-btn py-1.5 px-1 rounded-lg border-2 border-blue-600 bg-blue-50 text-blue-900 font-bold text-[11px] text-center">⚖️標準</button>
+              <button type="button" data-perf-preset="quality" class="perf-preset-btn py-1.5 px-1 rounded-lg border border-slate-300 bg-white font-bold text-[11px] text-center">🔍高精細</button>
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between text-[11px] font-bold text-slate-700 mb-0.5">
+              <span>同時並列ワーカー数</span>
+              <span id="perfWorkerCountLabel" class="font-mono text-blue-700">2個</span>
+            </div>
+            <input id="perfWorkerSlider" type="range" min="1" max="4" step="1" value="2" class="w-full accent-blue-600 cursor-pointer h-1.5">
+          </div>
+        </div>
+      </div>
+
+      <!-- テストモード（全画面・利用規約/クレジット非表示） -->
+      <button id="btnToggleTestMode" type="button" class="bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 text-[11px] font-bold px-2.5 py-1.5 rounded-xl flex items-center gap-1 transition" title="試験・集中用の全画面テストモードに切り替えます（利用規約・クレジット等は非表示になります）">
+        <span id="testModeIcon">🛡️</span>
+        <span id="testModeLabel" class="hidden sm:inline">テストモード</span>
+      </button>
+
+      <!-- 利用規約 / クレジットボタン（テストモード中は完全非表示） -->
+      <button id="btnOpenTermsModal" type="button" class="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-[11px] font-bold px-2.5 py-1.5 rounded-xl flex items-center gap-1 transition" title="利用規約とクレジットを表示">
+        <span>📜</span>
+        <span class="hidden lg:inline">利用規約/クレジット</span>
+      </button>
     </div>
   </header>
 
@@ -800,6 +846,52 @@
   <!-- トースト通知 -->
   <div id="toastBanner" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900/95 text-white px-5 py-3 rounded-2xl shadow-2xl text-xs sm:text-sm font-bold z-50 border border-slate-700 pointer-events-none"></div>
 
+  <!-- [モーダル E] 利用規約 / クレジットモーダル（テストモード中は閲覧不可） -->
+  <div id="termsCreditModal" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl border-2 border-slate-200 overflow-hidden">
+      <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between shrink-0">
+        <h3 class="font-round font-extrabold text-lg sm:text-xl text-slate-900 flex items-center gap-2">
+          <span>📜</span> <span>利用規約・クレジット（読み読み）</span>
+        </h3>
+        <button id="btnCloseTermsModal" type="button" class="text-slate-500 hover:text-slate-800 font-bold text-lg px-2">✕</button>
+      </div>
+
+      <div class="p-6 overflow-y-auto space-y-5 text-xs sm:text-sm text-slate-700 leading-relaxed">
+        <section class="bg-blue-50 border border-blue-200 rounded-2xl p-4 space-y-2">
+          <h4 class="font-round font-extrabold text-blue-950 text-sm sm:text-base">1. 本アプリの目的（LD学習支援専用）</h4>
+          <p>
+            「読み読み」は、LD（学習障害・ディスレクシア等）のある児童・生徒および学習者の読み書き支援を目的として設計された教育・学習補助ツールです。本ツールは学習支援および合理的配慮の目的のみに使用してください。
+          </p>
+        </section>
+
+        <section class="space-y-2">
+          <h4 class="font-round font-extrabold text-slate-900 text-sm sm:text-base">2. 利用規約・プライバシー・免責事項</h4>
+          <ul class="list-disc pl-5 space-y-1.5">
+            <li><strong>端末内ローカル処理：</strong>読み込んだPDF・画像・カメラ撮影データ・手書きメモはすべてお使いの端末（ブラウザメモリ内）で処理され、外部サーバーへ送信・保存されることはありません。</li>
+            <li><strong>著作権の遵守：</strong>教科書やプリント等をスキャン・撮影して利用する際は、著作権法（第35条・第37条等の教育・障害者福祉に関する規定を含む）および学校・試験実施機関のルールに従ってご利用ください。</li>
+            <li><strong>テストモードの利用：</strong>定期考査や入学試験等の合理的配慮環境で使用する場合は、試験監督者の指示のもと「テストモード」を有効にしてください。</li>
+            <li><strong>免責事項：</strong>OCR（文字認識）および音声合成の読み上げ結果には誤認識が含まれる場合があります。重要な数値や問題文は必要に応じて画面上の表示もあわせてご確認ください。</li>
+          </ul>
+        </section>
+
+        <section class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2">
+          <h4 class="font-round font-extrabold text-slate-900 text-sm sm:text-base">3. クレジット・使用オープンソース技術</h4>
+          <ul class="list-disc pl-5 space-y-1 text-xs text-slate-600">
+            <li><strong>アプリ企画・設計：</strong>読み読み（LD学習・読み上げ＆ノート支援プロジェクト）</li>
+            <li><strong>OCRエンジン：</strong>Tesseract.js (Apache License 2.0) — 日本語横書き・縦書き・英語認識</li>
+            <li><strong>PDFレンダリング・生成：</strong>Mozilla PDF.js (Apache License 2.0) / jsPDF (MIT License)</li>
+            <li><strong>ユニバーサルデザイン書体：</strong>BIZ UDPGothic / M PLUS Rounded 1c (SIL Open Font License 1.1)</li>
+            <li><strong>音声合成エンジン：</strong>Web Speech API (SpeechSynthesis)</li>
+          </ul>
+        </section>
+      </div>
+
+      <div class="px-6 py-3 bg-slate-50 border-t border-slate-200 flex justify-end shrink-0">
+        <button id="btnConfirmTermsModal" type="button" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-5 py-2 rounded-xl text-xs sm:text-sm">とじる</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ===================================================================== -->
   <!-- メインアプリケーションスクリプト                                       -->
   <!-- ===================================================================== -->
@@ -837,6 +929,15 @@
       ocrQueueId: 0,
       ocrWorkers: [],
       cachedWorkerPool: { lang: null, workers: [] },
+
+      // PC性能プロファイル＆テストモード状態
+      perfConfig: {
+        preset: 'balanced', // 'fast' | 'balanced' | 'quality'
+        maxOcrDim: 920,
+        workerCount: 2
+      },
+      isTestMode: false,
+      testModePasscode: '',
 
       // テキスト・ペン・数式ビルダー状態
       textOptions: {
@@ -1234,8 +1335,8 @@
     }
 
     function createPreprocessedCanvas(srcCanvas) {
-      // OCR速度を最大化するため長辺を1050pxに最適化＆上下左右の白い余白を自動クロップ
-      const maxOcrDim = 1050;
+      // 性能パネル設定に応じた最適解像度で縮小＆高速2値化・余白自動クロップ
+      const maxOcrDim = (appState.perfConfig && appState.perfConfig.maxOcrDim) || 920;
       const scale = Math.min(1, maxOcrDim / Math.max(srcCanvas.width, srcCanvas.height));
       const tmp = document.createElement('canvas');
       tmp.width = Math.round(srcCanvas.width * scale);
@@ -1249,14 +1350,24 @@
       const h = tmp.height;
       let minX = w, minY = h, maxX = 0, maxY = 0;
 
+      // 高速輝度サンプルから二値化しきい値を自動算出（暗い写真や影付きプリントにも強い）
+      let lumSum = 0;
+      let sampleCount = 0;
+      for (let i = 0; i < d.length; i += 64) {
+        lumSum += (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
+        sampleCount++;
+      }
+      const avgLum = sampleCount > 0 ? lumSum / sampleCount : 200;
+      const threshold = Math.max(95, Math.min(185, avgLum * 0.78));
+
       for (let y = 0; y < h; y++) {
         const rowOffset = y * w * 4;
         for (let x = 0; x < w; x++) {
           const i = rowOffset + x * 4;
           const gray = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
-          const enhanced = gray < 155 ? (gray < 100 ? 0 : gray * 0.7) : 255;
-          d[i] = d[i + 1] = d[i + 2] = enhanced;
-          if (enhanced < 220) {
+          const bin = gray < threshold ? 0 : 255;
+          d[i] = d[i + 1] = d[i + 2] = bin;
+          if (bin === 0) {
             if (x < minX) minX = x;
             if (x > maxX) maxX = x;
             if (y < minY) minY = y;
@@ -1268,7 +1379,7 @@
 
       // 文字領域が見つかった場合は余白を切り抜いた最小キャンバスだけを渡してOCR時間を大幅短縮
       if (maxX > minX && maxY > minY) {
-        const pad = 16;
+        const pad = 12;
         const cx = Math.max(0, minX - pad);
         const cy = Math.max(0, minY - pad);
         const cw = Math.min(w - cx, (maxX - minX) + pad * 2);
@@ -1291,7 +1402,7 @@
 
     async function detectWritingDirectionAuto(pageObj) {
       if (!pageObj) return 'horizontal';
-      // PDF埋め込みテキストがすでにある場合は座標分布から0.001秒で縦横判定
+      // 1. PDF埋め込みテキストがすでにある場合は座標分布から0.001秒で縦横判定
       if (pageObj.isEmbeddedPdfText && pageObj.ocrWords && pageObj.ocrWords.length > 2) {
         let horizPairs = 0;
         let vertPairs = 0;
@@ -1306,32 +1417,44 @@
         return vertPairs > horizPairs * 1.15 ? 'vertical' : 'horizontal';
       }
 
+      // 2. 画像ページも重い2重OCRを回さず、白黒プロジェクション（行間・列間の空白バンド数）で瞬時判定（約5ms）
       try {
-        // 自動判定は高速化のため縮小プレビューで縦横を並列チェック
-        const preCanvas = createPreprocessedCanvas(pageObj.baseCanvas);
-        const [workerH, workerV] = await Promise.all([
-          Tesseract.createWorker('jpn+eng'),
-          Tesseract.createWorker('jpn_vert+eng')
-        ]);
-        const [resH, resV] = await Promise.all([
-          workerH.recognize(preCanvas, {}, { text: false, blocks: true, hocr: false, tsv: false }),
-          workerV.recognize(preCanvas, {}, { text: false, blocks: true, hocr: false, tsv: false })
-        ]);
-        await Promise.all([workerH.terminate(), workerV.terminate()]);
-
-        const scoreWords = (words) => {
-          if (!words || words.length === 0) return 0;
-          let sum = 0;
-          words.forEach(w => {
-            const t = (w.text || '').trim();
-            if (t && w.confidence > 35) sum += w.confidence * Math.min(t.length, 4);
-          });
-          return sum;
+        const pre = createPreprocessedCanvas(pageObj.baseCanvas);
+        const w = pre.width;
+        const h = pre.height;
+        const data = pre.getContext('2d').getImageData(0, 0, w, h).data;
+        const rowInk = new Uint32Array(h);
+        const colInk = new Uint32Array(w);
+        for (let y = 0; y < h; y += 2) {
+          const rowOff = y * w * 4;
+          for (let x = 0; x < w; x += 2) {
+            if (data[rowOff + x * 4] === 0) {
+              rowInk[y]++;
+              colInk[x]++;
+            }
+          }
+        }
+        const countBlankRuns = (arr, limit) => {
+          let runs = 0;
+          let inBlank = false;
+          let blankLen = 0;
+          for (let i = 0; i < limit; i += 2) {
+            if (arr[i] <= 1) {
+              blankLen += 2;
+              if (!inBlank && blankLen >= 6) {
+                runs++;
+                inBlank = true;
+              }
+            } else {
+              inBlank = false;
+              blankLen = 0;
+            }
+          }
+          return runs;
         };
-
-        const scoreH = scoreWords(resH.data.words);
-        const scoreV = scoreWords(resV.data.words);
-        return scoreV > scoreH * 1.12 ? 'vertical' : 'horizontal';
+        const horizRowGaps = countBlankRuns(rowInk, h);
+        const vertColGaps = countBlankRuns(colInk, w);
+        return vertColGaps > horizRowGaps * 1.25 ? 'vertical' : 'horizontal';
       } catch (e) {
         return 'horizontal';
       }
@@ -1349,7 +1472,12 @@
       while (pool.workers.length < desiredCount) {
         const w = await Tesseract.createWorker(langPack);
         await w.setParameters({
-          tessedit_pageseg_mode: langPack.includes('vert') ? '5' : '6'
+          tessedit_pageseg_mode: langPack.includes('vert') ? '5' : '6',
+          tessjs_create_hocr: '0',
+          tessjs_create_tsv: '0',
+          tessjs_create_box: '0',
+          tessjs_create_unlv: '0',
+          tessjs_create_osd: '0'
         });
         pool.workers.push(w);
       }
@@ -1386,8 +1514,9 @@
       updateOcrStatus(`超高速OCR解析中... (${alreadyDoneCount}/${totalPages - startIndex})`, true);
 
       try {
-        // 最大4ワーカーを常駐プールから即座に取得して並列処理
-        const workerCount = Math.min(4, Math.max(1, pagesNeedingOcr.length));
+        // 性能パネル設定の並列ワーカー数を使用
+        const maxPool = (appState.perfConfig && appState.perfConfig.workerCount) || 2;
+        const workerCount = Math.min(maxPool, Math.max(1, pagesNeedingOcr.length));
         const workers = await getOrCreateOcrWorkerPool(langPack, workerCount);
         if (currentQueue !== appState.ocrQueueId) return;
 
@@ -3482,6 +3611,143 @@
         $('exportModal').classList.add('hidden');
         showToast('全ページのPDFを保存しました');
       }
+    });
+
+    /**
+     * =========================================================================
+     * 14. 性能パネル（PCスペック自動検出＆高速・標準・高精細切替）
+     * =========================================================================
+     */
+    function applyPerfPreset(presetKey, customWorkers = null) {
+      const presets = {
+        fast: { maxOcrDim: 720, shortLabel: '性能:超高速' },
+        balanced: { maxOcrDim: 920, shortLabel: '性能:標準' },
+        quality: { maxOcrDim: 1280, shortLabel: '性能:高精細' }
+      };
+      const chosen = presets[presetKey] || presets.balanced;
+      appState.perfConfig.preset = presetKey;
+      appState.perfConfig.maxOcrDim = chosen.maxOcrDim;
+      if (customWorkers !== null) {
+        appState.perfConfig.workerCount = customWorkers;
+      }
+
+      if ($('perfPresetShortLabel')) $('perfPresetShortLabel').textContent = chosen.shortLabel;
+      if ($('perfWorkerSlider')) $('perfWorkerSlider').value = appState.perfConfig.workerCount;
+      if ($('perfWorkerCountLabel')) $('perfWorkerCountLabel').textContent = `${appState.perfConfig.workerCount}個`;
+
+      document.querySelectorAll('.perf-preset-btn').forEach(btn => {
+        const active = btn.dataset.perfPreset === presetKey;
+        btn.className = active
+          ? 'perf-preset-btn py-1.5 px-1 rounded-lg border-2 border-blue-600 bg-blue-50 text-blue-900 font-bold text-[11px] text-center'
+          : 'perf-preset-btn py-1.5 px-1 rounded-lg border border-slate-300 bg-white font-bold text-[11px] text-center';
+      });
+    }
+
+    (function initHardwarePerfDefaults() {
+      const cores = navigator.hardwareConcurrency || 4;
+      const mem = navigator.deviceMemory || 4;
+      if ($('pcSpecInfoText')) {
+        $('pcSpecInfoText').textContent = `この端末の検出値：論理コア ${cores} / メモリ目安 ${mem}GB`;
+      }
+      if (cores <= 2 || mem <= 2) {
+        applyPerfPreset('fast', 1);
+      } else if (cores >= 8 && mem >= 8) {
+        applyPerfPreset('balanced', 3);
+      } else {
+        applyPerfPreset('balanced', 2);
+      }
+    })();
+
+    $('btnTogglePerfPanel').addEventListener('click', (e) => {
+      e.stopPropagation();
+      $('perfMiniPanel').classList.toggle('hidden');
+    });
+    $('btnClosePerfPanel').addEventListener('click', () => {
+      $('perfMiniPanel').classList.add('hidden');
+    });
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#perfMiniPanel') && !e.target.closest('#btnTogglePerfPanel')) {
+        $('perfMiniPanel').classList.add('hidden');
+      }
+    });
+
+    document.querySelectorAll('.perf-preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        applyPerfPreset(btn.dataset.perfPreset);
+        showToast(`OCRモードを「${btn.textContent}」に変更しました`);
+      });
+    });
+
+    $('perfWorkerSlider').addEventListener('input', (e) => {
+      const count = parseInt(e.target.value, 10) || 2;
+      appState.perfConfig.workerCount = count;
+      $('perfWorkerCountLabel').textContent = `${count}個`;
+    });
+
+    // 起動直後にバックグラウンドでOCRワーカーを事前ウォームアップ（初回画像OCRの待ち時間を短縮）
+    setTimeout(() => {
+      getOrCreateOcrWorkerPool('jpn+eng', 1).catch(() => {});
+    }, 800);
+
+    /**
+     * =========================================================================
+     * 15. 利用規約/クレジットモーダル ＆ テストモード（全画面・利用規約閲覧ロック）
+     * =========================================================================
+     */
+    function openTermsModal() {
+      if (appState.isTestMode) {
+        showToast('テストモード中は利用規約・クレジットを閲覧できません');
+        return;
+      }
+      $('termsCreditModal').classList.remove('hidden');
+    }
+
+    function closeTermsModal() {
+      $('termsCreditModal').classList.add('hidden');
+    }
+
+    $('btnOpenTermsModal').addEventListener('click', openTermsModal);
+    $('btnCloseTermsModal').addEventListener('click', closeTermsModal);
+    $('btnConfirmTermsModal').addEventListener('click', closeTermsModal);
+
+    async function setTestMode(enable) {
+      appState.isTestMode = enable;
+      const termsBtn = $('btnOpenTermsModal');
+      const testBtn = $('btnToggleTestMode');
+      const testIcon = $('testModeIcon');
+      const testLabel = $('testModeLabel');
+
+      if (enable) {
+        closeTermsModal();
+        termsBtn.classList.add('hidden');
+        testBtn.className = 'bg-rose-600 hover:bg-rose-700 text-white border border-rose-700 text-[11px] font-bold px-2.5 py-1.5 rounded-xl flex items-center gap-1 shadow-sm transition';
+        testIcon.textContent = '🔒';
+        testLabel.textContent = 'テスト中（解除）';
+
+        // 最大画面（フルスクリーン）へ移行
+        try {
+          if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+            await document.documentElement.requestFullscreen();
+          }
+        } catch (_) {}
+        showToast('テストモードを開始しました（最大画面・利用規約/クレジット非表示）');
+      } else {
+        termsBtn.classList.remove('hidden');
+        testBtn.className = 'bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 text-[11px] font-bold px-2.5 py-1.5 rounded-xl flex items-center gap-1 transition';
+        testIcon.textContent = '🛡️';
+        testLabel.textContent = 'テストモード';
+
+        try {
+          if (document.fullscreenElement && document.exitFullscreen) {
+            await document.exitFullscreen();
+          }
+        } catch (_) {}
+        showToast('テストモードを解除しました');
+      }
+    }
+
+    $('btnToggleTestMode').addEventListener('click', () => {
+      setTestMode(!appState.isTestMode);
     });
   </script>
 </body>
