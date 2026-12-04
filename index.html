@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-  <link rel="icon" type="image/png" href="アイコン.png">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>読み読み</title>
@@ -68,11 +67,7 @@
     <!-- 左：アプリタイトル＆読み込み・カメラ・ノート作成 -->
     <div class="flex items-center gap-2 flex-wrap">
       <div class="flex items-center gap-2 pr-1">
-        <div class="bg-blue-600 text-white p-2 rounded-xl shadow-sm">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-          </svg>
-        </div>
+        <img src="./アイコン.png" alt="読み読み" class="w-9 h-9 object-contain rounded-xl shadow-sm">
         <div>
           <h1 class="font-round font-extrabold text-base sm:text-lg text-slate-800 leading-tight">読み読み</h1>
           <p class="text-[10px] sm:text-[11px] text-slate-500 hidden xl:block">LD学習・読み上げ＆ノート支援</p>
@@ -116,7 +111,7 @@
         <span>🖊️</span>
         <span>ペン手書き</span>
       </button>
-      <button type="button" data-tool="text" class="tool-btn px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1 text-slate-700 hover:bg-white transition">
+      <button type="button" data-tool="text" title="テキストボックスを開く (Ctrl+Alt+T)" class="tool-btn px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1 text-slate-700 hover:bg-white transition">
         <span>✏️</span>
         <span>文字</span>
       </button>
@@ -597,7 +592,7 @@
         </div>
 
         <div class="bg-blue-50 border border-blue-200 rounded-xl p-3 text-xs text-blue-900 leading-relaxed">
-          プリントの<strong>書きこみたい場所をタップ（クリック）</strong>するか、下のボタンを押して追加できます。
+          プリントの<strong>書きこみたい場所をタップ（クリック）</strong>するか、下のボタンを押して追加できます。<br><span class="font-bold">ショートカット：Ctrl + Alt + T</span>
         </div>
 
         <div>
@@ -970,6 +965,7 @@
 
       // 選択状態（iPad風範囲選択・ハンドル調整）
       selection: null, // { paneType, pageIdx, startIdx, endIdx, orderedWords }
+      activeSpeechSelection: null, // 再生中の選択範囲は黄色で表示
       queuedSelections: [], // 連続予約されている選択範囲リスト（青い待機枠表示用）
       speechQueue: [],      // 1→2順番再生キュー
       speechHistory: [],    // 読み上げ履歴（PDF新規変更でクリア）
@@ -2025,8 +2021,18 @@
           }
         });
 
-        // 現在の選択範囲
-        drawSelectionHighlight(sel, 'rgba(0, 122, 255, 0.28)');
+        // 再生中は読み上げている範囲全体を黄色、通常の選択時は青で表示
+        const activeSelection = appState.activeSpeechSelection;
+        const isSpeakingThisSelection = activeSelection
+          && activeSelection.pageIdx === pageIdx
+          && activeSelection.startIdx === Math.min(sel.startIdx, sel.endIdx)
+          && activeSelection.endIdx === Math.max(sel.startIdx, sel.endIdx);
+        if (activeSelection && activeSelection.pageIdx === pageIdx) {
+          drawSelectionHighlight(activeSelection, 'rgba(250, 204, 21, 0.30)');
+        }
+        if (!isSpeakingThisSelection) {
+          drawSelectionHighlight(sel, 'rgba(0, 122, 255, 0.28)');
+        }
       }
 
       // 2. 現在読み上げ中の黄色カラオケハイライト
@@ -2508,6 +2514,13 @@
 
     document.querySelectorAll('.tool-btn').forEach(btn => {
       btn.addEventListener('click', () => setToolMode(btn.dataset.tool));
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.ctrlKey && e.altKey && e.key.toLowerCase() === 't') {
+        e.preventDefault();
+        setToolMode('text');
+        $('annoTextInput').focus();
+      }
     });
     document.querySelectorAll('.close-side-panel').forEach(btn => {
       btn.addEventListener('click', () => setToolMode('read'));
@@ -3153,6 +3166,7 @@
         appState.fallbackHighlightTimer = null;
       }
       appState.activeSpokenWord = null;
+      appState.activeSpeechSelection = null;
       drawOcrWordGuidesForPane('primary', appState.currentPageIndex);
       if (appState.isSplitPinOpen && appState.pinnedPageIndex !== null) {
         drawOcrWordGuidesForPane('pinned', appState.pinnedPageIndex);
@@ -3367,9 +3381,16 @@
       const runId = ++appState.speechRunId;
       appState.isSpeakingNow = true;
       appState.isPausedNow = false;
+      appState.activeSpeechSelection = item.selectionSnapshot || null;
       updateSpeechQueueBadge();
       updatePauseResumeButtonUI();
       addSpeechHistoryEntry(text, pageIdx);
+
+      // 前の項目の黄色表示を消し、新しい項目の範囲を反映
+      drawOcrWordGuidesForPane('primary', appState.currentPageIndex);
+      if (appState.isSplitPinOpen && appState.pinnedPageIndex !== null) {
+        drawOcrWordGuidesForPane('pinned', appState.pinnedPageIndex);
+      }
 
       if ($('spokenTextInput')) $('spokenTextInput').value = text;
 
@@ -3426,6 +3447,7 @@
         }
 
         appState.isSpeakingNow = false;
+        appState.activeSpeechSelection = null;
         updateSpeechQueueBadge();
         drawOcrWordGuidesForPane('primary', appState.currentPageIndex);
         if (appState.isSplitPinOpen && appState.pinnedPageIndex !== null) {
