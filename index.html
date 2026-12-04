@@ -4,7 +4,7 @@
   <link rel="icon" type="image/png" href="アイコン.png">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>読み読み v0.13</title>
+  <title>読み読み v0.14</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- PDF.js & jsPDF & Tesseract.js -->
@@ -70,7 +70,7 @@
       <div class="flex items-center gap-2 pr-1">
         <img src="./アイコン.png" alt="読み読み" class="w-9 h-9 object-contain rounded-xl shadow-sm">
         <div>
-          <h1 class="font-round font-extrabold text-base sm:text-lg text-slate-800 leading-tight">読み読み <span class="text-[10px] font-bold text-blue-600">v0.13</span></h1>
+          <h1 class="font-round font-extrabold text-base sm:text-lg text-slate-800 leading-tight">読み読み <span class="text-[10px] font-bold text-blue-600">v0.14</span></h1>
           <p class="text-[10px] sm:text-[11px] text-slate-500 hidden xl:block">LD学習・読み上げ＆ノート支援</p>
         </div>
       </div>
@@ -326,6 +326,10 @@
         <option value="horizontal">横書き</option>
         <option value="vertical">縦書き</option>
       </select>
+      <label class="inline-flex items-center gap-1 bg-slate-700 px-2 py-0.5 rounded-lg text-[11px] font-bold text-white" title="文章の区域分けを自動で検出します">
+        <input id="chkAutoRegionDetection" type="checkbox" checked class="accent-emerald-400">
+        <span>区域自動</span>
+      </label>
       <button id="btnReOcrAll" type="button" class="bg-slate-700 hover:bg-slate-600 px-2 py-0.5 rounded-lg text-[11px] font-bold border border-slate-500">再解析</button>
     </div>
 
@@ -953,7 +957,7 @@
       <div class="px-5 sm:px-7 py-4 bg-emerald-50 border-b border-emerald-200 flex items-center justify-between shrink-0">
         <div>
           <h2 id="helpPageTitle" class="font-round font-extrabold text-lg sm:text-2xl text-slate-900">📘 使い方・性能ガイド</h2>
-          <p class="text-xs text-slate-600 mt-1">読み読み v0.13</p>
+          <p class="text-xs text-slate-600 mt-1">読み読み v0.14</p>
         </div>
         <button id="btnCloseHelpPage" type="button" class="text-slate-500 hover:text-slate-800 font-bold text-xl px-2" aria-label="ガイドを閉じる">✕</button>
       </div>
@@ -965,14 +969,14 @@
             <ul class="list-disc pl-5 space-y-1.5">
               <li>「ひらく」からPDFまたは画像を選びます。カメラ撮影やページ追加も使えます。</li>
               <li>文字認識が終わると、ページ上の文字を範囲選択して読み上げられます。PDFに文字情報が含まれている場合は、認識が早く終わることがあります。</li>
-              <li>「混在も自動で判定」を選ぶと、各ページの横書き・縦書きと文章区域を個別に推定します。横書き／縦書きの固定指定もできます。</li>
+              <li>「混在も自動で判定」を選ぶと、各ページの横書き・縦書きを推定します。上部の「区域自動」がONのときだけ、空白や枠線から文章区域を分けます。OFFならページ全体を1区域として扱います。</li>
             </ul>
           </section>
 
           <section class="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2">
             <h3 class="font-round font-extrabold text-amber-950 text-base">2. 範囲を選んで読む</h3>
             <ul class="list-disc pl-5 space-y-1.5">
-              <li>「囲んでよむ」を選び、文字の上から読みたい範囲をドラッグします。検出した複数の区域は破線で囲みます。選択した範囲は、読み上げ中に黄色で表示され、発話中の単語はより濃い黄色になります。</li>
+              <li>「囲んでよむ」を選び、文字の上から読みたい範囲をドラッグします。「区域自動」がONの場合、検出した複数の区域は破線で囲みます。選択した範囲は、読み上げ中に黄色で表示され、発話中の単語はより濃い黄色になります。</li>
               <li>範囲のハンドルで始まりと終わりを調整できます。選択後に表示される「読む」ボタンでも読み上げを開始できます。</li>
               <li>区域内の文字を選択したあと「区域全体」を押すと、その区域だけをまとめて読み上げます。読み順は検出した区域ごとに並びます。</li>
               <li>速度は「はやさ」で調整します。「とめる」で停止、読み上げ中は一時停止・再開もできます。</li>
@@ -991,7 +995,7 @@
 
           <section class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-2">
             <h3 class="font-round font-extrabold text-emerald-950 text-base">4. OCRの速さと画質</h3>
-            <p>右上の「性能」設定で解析モードを選べます。OCR画像の長辺サイズの上限を変えて、速度と読み取りやすさを調整します。</p>
+            <p>右上の「性能」設定で解析モードを選べます。OCR画像の長辺サイズの上限を変えて、速度と読み取りやすさを調整します。区域自動は画像を最大720pxに縮小して1回走査し、枠線候補をまとめて判定するため、旧方式より画素の再走査を抑えています。</p>
             <div class="overflow-x-auto">
               <table class="w-full text-left text-xs sm:text-sm border-separate border-spacing-y-1">
                 <tbody>
@@ -1002,6 +1006,7 @@
               </table>
             </div>
             <ul class="list-disc pl-5 space-y-1.5">
+              <li>文字情報を含むPDFは、PDF内の文字方向情報を使ってOCRを省略できる場合があります。スキャン画像だけのPDFや画像は従来どおりOCRします。</li>
               <li>高精細にすると細かい文字を認識しやすくなる場合がありますが、解析に時間がかかり、メモリも多く使います。</li>
               <li>「同時並列ワーカー数」は1〜4個です。数を増やすと複数ページの解析が早くなる場合がありますが、端末への負荷も大きくなります。</li>
               <li>初期値は端末から得られるコア数・メモリの目安をもとに設定されます。動作が重い場合は「超高速」や少ないワーカー数を選んでください。</li>
@@ -1064,6 +1069,7 @@
       primaryZoom: 0.72,
       pinnedZoom: 0.72,
       direction: 'horizontal', // 'horizontal' | 'vertical' | 'auto'
+      autoRegionDetection: true,
       toolMode: 'read',        // 'read' | 'pen' | 'text' | 'math'
       tintColor: 'none',
       rulerMode: 'off',        // 'off' | 'horizontal' | 'vertical'
@@ -1165,12 +1171,16 @@
                 const str = (item.str || '').trim();
                 if (!str) return;
                 const tx = pdfjsLib.Util.transform(viewport.transform, item.transform);
-                const fontHeight = Math.hypot(tx[2], tx[3]) || (item.height * 1.75) || 20;
+                const textStyle = textContent.styles && textContent.styles[item.fontName];
+                const isVertical = item.dir === 'ttb' || !!(textStyle && textStyle.vertical);
+                const fontHeight = Math.hypot(tx[2], tx[3]) || Math.hypot(tx[0], tx[1]) || 20;
                 const width = Math.max(8, (item.width || str.length * 8) * 1.75);
                 const x0 = Math.max(0, Math.round(tx[4]));
                 const y1 = Math.min(canvas.height, Math.round(tx[5]));
-                const y0 = Math.max(0, Math.round(y1 - fontHeight));
-                const x1 = Math.min(canvas.width, Math.round(x0 + width));
+                // PDF.js の縦書きアイテムは width がほぼ0で、height が文字送り量を持つ。
+                const glyphWidth = Math.max(4, Math.hypot(tx[0], tx[1]) || fontHeight);
+                const verticalAdvance = Math.max(fontHeight, (item.height || str.length * fontHeight / 1.75) * 1.75);
+                const x1 = Math.min(canvas.width, Math.round(x0 + (isVertical ? glyphWidth : width)));
 
                 // 単語・文字単位に分割してiPad風ハンドルや黄色ハイライトが細かく追従できるようにする
                 const tokens = str.match(/[A-Za-z0-9.,!?'"-]+|[^\sA-Za-z0-9]/g) || [str];
@@ -1182,18 +1192,26 @@
                   const endRatio = Math.min(1, ((idxInStr >= 0 ? idxInStr : charCursor) + tok.length) / totalLen);
                   charCursor = (idxInStr >= 0 ? idxInStr : charCursor) + tok.length;
 
-                  const wx0 = Math.round(x0 + (x1 - x0) * startRatio);
-                  const wx1 = Math.max(wx0 + 4, Math.round(x0 + (x1 - x0) * endRatio));
+                  const wx0 = isVertical ? x0 : Math.round(x0 + (x1 - x0) * startRatio);
+                  const wx1 = isVertical ? x1 : Math.max(wx0 + 4, Math.round(x0 + (x1 - x0) * endRatio));
+                  const wy0 = isVertical
+                    ? Math.max(0, Math.round(y1 + verticalAdvance * startRatio))
+                    : Math.max(0, Math.round(y1 - fontHeight));
+                  const wy1 = isVertical
+                    ? Math.min(canvas.height, Math.max(wy0 + 4, Math.round(y1 + verticalAdvance * endRatio)))
+                    : y1;
                   embeddedWords.push({
                     text: tok,
                     confidence: 99,
-                    bbox: { x0: wx0, y0, x1: wx1, y1 }
+                    pdfDirection: isVertical ? 'vertical' : 'horizontal',
+                    bbox: { x0: wx0, y0: wy0, x1: wx1, y1: wy1 }
                   });
                 });
               });
             } catch (_) {}
 
             const hasEmbeddedText = embeddedWords.length >= 3;
+            const hasRichEmbeddedText = embeddedWords.length >= 12;
             newPages.push({
               id: generateId(),
               baseCanvas: canvas,
@@ -1203,6 +1221,7 @@
               ocrWords: hasEmbeddedText ? embeddedWords : [],
               ocrDone: hasEmbeddedText,
               isEmbeddedPdfText: hasEmbeddedText,
+              hasRichEmbeddedText,
               pinned: false,
               annotations: []
             });
@@ -1357,6 +1376,16 @@
       appState.direction = e.target.value;
       appState.selection = null;
       startBatchOcrFromIndex(0);
+    });
+
+    $('chkAutoRegionDetection').addEventListener('change', (e) => {
+      appState.autoRegionDetection = e.currentTarget.checked;
+      appState.pages.forEach(page => {
+        if (page.ocrDone && page.ocrWords?.length) analyzePageLayout(page);
+      });
+      appState.selection = null;
+      renderAllViews();
+      showToast(appState.autoRegionDetection ? '文章区域の自動検出を有効にしました' : '区域分割を無効にしました');
     });
 
     $('btnReOcrAll').addEventListener('click', () => {
@@ -1577,38 +1606,50 @@
       return sorted[Math.floor(sorted.length / 2)];
     }
 
-    // ページ画像の長い直線を拾い、印刷された枠線を区域境界候補にする。
+    const textBoxRuleCache = new WeakMap();
+
+    // ページ画像を縮小して1回走査し、枠線候補は元画像ごとに再利用する。
     function detectTextBoxRules(sourceCanvas) {
       if (!sourceCanvas) return [];
+      const cachedRules = textBoxRuleCache.get(sourceCanvas);
+      if (cachedRules) return cachedRules;
       try {
-        const scale = Math.min(1, 900 / Math.max(sourceCanvas.width, sourceCanvas.height));
+        const scale = Math.min(1, 720 / Math.max(sourceCanvas.width, sourceCanvas.height));
         const canvas = document.createElement('canvas');
         canvas.width = Math.max(1, Math.round(sourceCanvas.width * scale));
         canvas.height = Math.max(1, Math.round(sourceCanvas.height * scale));
         const ctx = canvas.getContext('2d', { willReadFrequently: true });
         ctx.drawImage(sourceCanvas, 0, 0, canvas.width, canvas.height);
         const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        const rowDark = new Uint16Array(canvas.height);
+        const rowLongest = new Uint16Array(canvas.height);
+        const colDark = new Uint16Array(canvas.width);
+        const colLongest = new Uint16Array(canvas.width);
+        const colRun = new Uint16Array(canvas.width);
 
-        const collectRules = (axis, mainSize, crossSize) => {
-          const qualifies = [];
-          for (let main = 0; main < mainSize; main++) {
-            let darkCount = 0;
-            let longestRun = 0;
-            let run = 0;
-            for (let cross = 0; cross < crossSize; cross++) {
-              const x = axis === 'x' ? main : cross;
-              const y = axis === 'x' ? cross : main;
-              const offset = (y * canvas.width + x) * 4;
-              const gray = (data[offset] * 77 + data[offset + 1] * 150 + data[offset + 2] * 29) >> 8;
-              if (gray < 205) {
-                darkCount++;
-                run++;
-                longestRun = Math.max(longestRun, run);
-              } else {
-                run = 0;
-              }
+        for (let y = 0; y < canvas.height; y++) {
+          let rowRun = 0;
+          for (let x = 0; x < canvas.width; x++) {
+            const offset = (y * canvas.width + x) * 4;
+            const gray = (data[offset] * 77 + data[offset + 1] * 150 + data[offset + 2] * 29) >> 8;
+            if (gray < 205) {
+              rowDark[y]++;
+              colDark[x]++;
+              rowRun++;
+              colRun[x]++;
+              if (rowRun > rowLongest[y]) rowLongest[y] = rowRun;
+              if (colRun[x] > colLongest[x]) colLongest[x] = colRun[x];
+            } else {
+              rowRun = 0;
+              colRun[x] = 0;
             }
-            if (darkCount >= crossSize * 0.12 && longestRun >= crossSize * 0.1) qualifies.push(main);
+          }
+        }
+
+        const collectRules = (axis, counts, longestRuns, crossSize) => {
+          const qualifies = [];
+          for (let main = 0; main < counts.length; main++) {
+            if (counts[main] >= crossSize * 0.12 && longestRuns[main] >= crossSize * 0.1) qualifies.push(main);
           }
 
           const rules = [];
@@ -1622,10 +1663,12 @@
           return rules;
         };
 
-        return [
-          ...collectRules('y', canvas.height, canvas.width),
-          ...collectRules('x', canvas.width, canvas.height)
+        const rules = [
+          ...collectRules('y', rowDark, rowLongest, canvas.width),
+          ...collectRules('x', colDark, colLongest, canvas.height)
         ];
+        textBoxRuleCache.set(sourceCanvas, rules);
+        return rules;
       } catch (_) {
         return [];
       }
@@ -1644,39 +1687,79 @@
         const intervals = words.map((word, index) => ({ start: word.bbox[startKey], end: word.bbox[endKey], index }))
           .sort((a, b) => a.start - b.start);
         let coveredEnd = intervals[0].end;
+        let bestGap = null;
         for (let i = 1; i < intervals.length; i++) {
           const gap = intervals[i].start - coveredEnd;
-          if (gap >= minGap && i >= 1 && intervals.length - i - 1 >= 2) {
-            candidates.push({ axis, startKey, endKey, cut: (coveredEnd + intervals[i].start) / 2, score: gap, isRule: false });
+          if (gap >= minGap && i >= 2 && intervals.length - i >= 2 && (!bestGap || gap > bestGap.score)) {
+            bestGap = {
+              axis,
+              startKey,
+              endKey,
+              cut: (coveredEnd + intervals[i].start) / 2,
+              score: gap,
+              leftCount: i,
+              rightCount: intervals.length - i,
+              isRule: false
+            };
           }
           coveredEnd = Math.max(coveredEnd, intervals[i].end);
         }
+        if (bestGap) candidates.push(bestGap);
       });
 
       ruleCuts.forEach(rule => {
         const startKey = rule.axis === 'x' ? 'x0' : 'y0';
         const endKey = rule.axis === 'x' ? 'x1' : 'y1';
-        candidates.push({ axis: rule.axis, startKey, endKey, cut: rule.position, score: Number.MAX_SAFE_INTEGER, isRule: true });
+        let leftCount = 0;
+        let rightCount = 0;
+        let crossesCut = false;
+        words.forEach(word => {
+          if (word.bbox[endKey] <= rule.position + 1) leftCount++;
+          else if (word.bbox[startKey] >= rule.position - 1) rightCount++;
+          else crossesCut = true;
+        });
+        if (!crossesCut && leftCount > 0 && rightCount > 0) {
+          candidates.push({
+            axis: rule.axis,
+            startKey,
+            endKey,
+            cut: rule.position,
+            score: Number.MAX_SAFE_INTEGER - Math.abs(leftCount - rightCount),
+            leftCount,
+            rightCount,
+            isRule: true
+          });
+        }
       });
 
       let best = null;
       candidates.forEach(candidate => {
-        const left = words.filter(word => word.bbox[candidate.endKey] <= candidate.cut + 1);
-        const right = words.filter(word => word.bbox[candidate.startKey] >= candidate.cut - 1);
         const minimumGroupSize = candidate.isRule ? 1 : 2;
-        if (left.length < minimumGroupSize || right.length < minimumGroupSize || left.length + right.length !== words.length) return;
-        if (!best || candidate.score > best.score) best = { left, right, score: candidate.score };
+        if (candidate.leftCount < minimumGroupSize || candidate.rightCount < minimumGroupSize) return;
+        if (!best || candidate.score > best.score) best = candidate;
       });
-      return best;
+      if (!best) return null;
+      return {
+        left: words.filter(word => word.bbox[best.endKey] <= best.cut + 1),
+        right: words.filter(word => word.bbox[best.startKey] >= best.cut - 1),
+        axis: best.axis,
+        cut: best.cut
+      };
     }
 
     function splitWordsIntoRegions(words, ruleCuts, depth = 0) {
       if (depth >= 6 || words.length < 2) return [words];
       const split = findWordGroupSplit(words, ruleCuts);
       if (!split) return [words];
+      const childCuts = (childWords) => {
+        const bounds = getWordsBounds(childWords);
+        const min = split.axis === 'x' ? bounds.x0 : bounds.y0;
+        const max = split.axis === 'x' ? bounds.x1 : bounds.y1;
+        return ruleCuts.filter(rule => rule.axis !== split.axis || (rule.position > min && rule.position < max));
+      };
       return [
-        ...splitWordsIntoRegions(split.left, ruleCuts, depth + 1),
-        ...splitWordsIntoRegions(split.right, ruleCuts, depth + 1)
+        ...splitWordsIntoRegions(split.left, childCuts(split.left), depth + 1),
+        ...splitWordsIntoRegions(split.right, childCuts(split.right), depth + 1)
       ];
     }
 
@@ -1708,6 +1791,17 @@
     }
 
     function inferRegionDirection(words) {
+      const pdfHints = words.reduce((counts, word) => {
+        if (word.pdfDirection === 'vertical') counts.vertical++;
+        else if (word.pdfDirection === 'horizontal') counts.horizontal++;
+        return counts;
+      }, { vertical: 0, horizontal: 0 });
+      const hintCount = pdfHints.vertical + pdfHints.horizontal;
+      if (hintCount >= Math.max(3, words.length * 0.5)) {
+        const majority = Math.max(pdfHints.vertical, pdfHints.horizontal);
+        if (majority / hintCount >= 0.65) return pdfHints.vertical > pdfHints.horizontal ? 'vertical' : 'horizontal';
+      }
+
       const bounds = getWordsBounds(words);
       const width = bounds.x1 - bounds.x0;
       const height = bounds.y1 - bounds.y0;
@@ -1744,8 +1838,8 @@
         return [];
       }
 
-      const ruleCuts = appState.direction === 'auto' ? detectTextBoxRules(pageObj.baseCanvas) : [];
-      const groupedWords = appState.direction === 'auto'
+      const ruleCuts = appState.autoRegionDetection ? detectTextBoxRules(pageObj.baseCanvas) : [];
+      const groupedWords = appState.autoRegionDetection
         ? splitWordsIntoRegions(pageObj.ocrWords, ruleCuts)
         : [pageObj.ocrWords];
       const regions = groupedWords.filter(group => group.length > 0).map((group, index) => {
@@ -1758,7 +1852,7 @@
         };
       });
 
-      if (appState.direction === 'auto') {
+      if (regions.length > 1) {
         regions.sort((a, b) => {
           const centerYA = (a.bounds.y0 + a.bounds.y1) / 2;
           const centerYB = (b.bounds.y0 + b.bounds.y1) / 2;
@@ -1813,8 +1907,9 @@
       const pagesNeedingOcr = [];
       for (let i = startIndex; i < totalPages; i++) {
         const p = appState.pages[i];
-        // 自動レイアウトではPDFの描画画像からOCRし、縦横混在や区域枠も同じ座標で解析する。
-        if (!forceReOcr && appState.direction !== 'auto' && p.isEmbeddedPdfText && p.ocrDone && p.ocrWords.length > 0) {
+        // 埋め込み文字があるPDFはOCRせず、PDFの文字方向・位置情報で高速にレイアウトする。
+        const canUseEmbeddedText = p.isEmbeddedPdfText && (appState.direction !== 'auto' || p.hasRichEmbeddedText);
+        if (!forceReOcr && canUseEmbeddedText && p.ocrDone && p.ocrWords.length > 0) {
           analyzePageLayout(p);
           continue;
         }
@@ -1827,7 +1922,7 @@
 
       if (pagesNeedingOcr.length === 0) {
         updateOcrStatus(`全${totalPages}ページ高速解析完了（瞬時抽出）`, false);
-        if (appState.direction === 'auto') {
+        if (appState.autoRegionDetection) {
           const regionCount = appState.pages.slice(startIndex).reduce((sum, page) => sum + (page.ocrRegions || []).length, 0);
           showToast(`${regionCount}個の文章区域を自動判定しました`);
         }
@@ -1906,7 +2001,7 @@
 
         if (currentQueue === appState.ocrQueueId) {
           updateOcrStatus(`全${totalPages}ページ高速解析完了`, false);
-          if (appState.direction === 'auto') {
+          if (appState.autoRegionDetection) {
             const regionCount = appState.pages.slice(startIndex).reduce((sum, page) => sum + (page.ocrRegions || []).length, 0);
             showToast(`${regionCount}個の文章区域を自動判定しました`);
           }
