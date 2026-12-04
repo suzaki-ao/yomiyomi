@@ -4,7 +4,7 @@
   <link rel="icon" type="image/png" href="アイコン.png">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>読み読み</title>
+  <title>読み読み v0.09</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- PDF.js & jsPDF & Tesseract.js -->
@@ -70,7 +70,7 @@
       <div class="flex items-center gap-2 pr-1">
         <img src="./アイコン.png" alt="読み読み" class="w-9 h-9 object-contain rounded-xl shadow-sm">
         <div>
-          <h1 class="font-round font-extrabold text-base sm:text-lg text-slate-800 leading-tight">読み読み</h1>
+          <h1 class="font-round font-extrabold text-base sm:text-lg text-slate-800 leading-tight">読み読み <span class="text-[10px] font-bold text-blue-600">v0.09</span></h1>
           <p class="text-[10px] sm:text-[11px] text-slate-500 hidden xl:block">LD学習・読み上げ＆ノート支援</p>
         </div>
       </div>
@@ -253,6 +253,12 @@
       <button id="btnToggleTestMode" type="button" class="bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 text-[11px] font-bold px-2.5 py-1.5 rounded-xl flex items-center gap-1 transition" title="試験・集中用の全画面テストモードに切り替えます（利用規約・クレジット等は非表示になります）">
         <span id="testModeIcon">🛡️</span>
         <span id="testModeLabel" class="hidden sm:inline">テストモード</span>
+      </button>
+
+      <!-- 使い方・性能ガイド -->
+      <button id="btnOpenHelpPage" type="button" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-[11px] sm:text-xs font-bold px-2.5 py-1.5 rounded-xl flex items-center gap-1 transition" title="使い方と性能設定の説明を表示">
+        <span>❔</span>
+        <span>使い方・性能</span>
       </button>
 
       <!-- 利用規約 / クレジットボタン（テストモード中は完全非表示） -->
@@ -936,6 +942,83 @@
 
       <div class="px-6 py-3 bg-slate-50 border-t border-slate-200 flex justify-end shrink-0">
         <button id="btnConfirmTermsModal" type="button" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-5 py-2 rounded-xl text-xs sm:text-sm">とじる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- [ガイドページ] 使い方・性能 -->
+  <div id="helpPage" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="helpPageTitle">
+    <div class="bg-white rounded-3xl max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl border-2 border-slate-200 overflow-hidden">
+      <div class="px-5 sm:px-7 py-4 bg-emerald-50 border-b border-emerald-200 flex items-center justify-between shrink-0">
+        <div>
+          <h2 id="helpPageTitle" class="font-round font-extrabold text-lg sm:text-2xl text-slate-900">📘 使い方・性能ガイド</h2>
+          <p class="text-xs text-slate-600 mt-1">読み読み v0.09</p>
+        </div>
+        <button id="btnCloseHelpPage" type="button" class="text-slate-500 hover:text-slate-800 font-bold text-xl px-2" aria-label="ガイドを閉じる">✕</button>
+      </div>
+
+      <div class="p-4 sm:p-7 overflow-y-auto space-y-5 text-sm text-slate-700 leading-relaxed">
+        <div class="grid md:grid-cols-2 gap-4">
+          <section class="bg-blue-50 border border-blue-200 rounded-2xl p-4 space-y-2">
+            <h3 class="font-round font-extrabold text-blue-950 text-base">1. 読みたい資料を開く</h3>
+            <ul class="list-disc pl-5 space-y-1.5">
+              <li>「ひらく」からPDFまたは画像を選びます。カメラ撮影やページ追加も使えます。</li>
+              <li>文字認識が終わると、ページ上の文字を範囲選択して読み上げられます。PDFに文字情報が含まれている場合は、認識が早く終わることがあります。</li>
+              <li>資料の文字方向に合わせて横書き・縦書きを選びます。自動判定がある場合はその選択肢も使えます。</li>
+            </ul>
+          </section>
+
+          <section class="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2">
+            <h3 class="font-round font-extrabold text-amber-950 text-base">2. 範囲を選んで読む</h3>
+            <ul class="list-disc pl-5 space-y-1.5">
+              <li>「囲んでよむ」を選び、読みたい文字をドラッグします。選択した範囲は、読み上げ中に黄色で表示され、発話中の単語はより濃い黄色になります。</li>
+              <li>範囲のハンドルで始まりと終わりを調整できます。選択後に表示される「読む」ボタンでも読み上げを開始できます。</li>
+              <li>速度は「はやさ」で調整します。「とめる」で停止、読み上げ中は一時停止・再開もできます。</li>
+              <li>読み上げテキスト欄の「もう一度」で、入力欄の文章を再生できます。</li>
+            </ul>
+          </section>
+
+          <section class="bg-violet-50 border border-violet-200 rounded-2xl p-4 space-y-2">
+            <h3 class="font-round font-extrabold text-violet-950 text-base">3. 書き込み・見やすさ補助</h3>
+            <ul class="list-disc pl-5 space-y-1.5">
+              <li>「文字」ツールでテキストボックスを開き、プリント上をタップして文字を置けます。キーボードの <kbd class="rounded border border-violet-300 bg-white px-1.5 py-0.5 font-mono text-xs">Ctrl</kbd> + <kbd class="rounded border border-violet-300 bg-white px-1.5 py-0.5 font-mono text-xs">Alt</kbd> + <kbd class="rounded border border-violet-300 bg-white px-1.5 py-0.5 font-mono text-xs">T</kbd> でも入力欄を開けます。</li>
+              <li>「ペン手書き」「数式」ツールや「ノート・計算用紙」も利用できます。完成したページは「保存」からPNGやPDFに書き出せます。</li>
+              <li>「見やすさ補助」では紙の色フィルター、読み取りガイド線、英語音声などを調整できます。</li>
+            </ul>
+          </section>
+
+          <section class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-2">
+            <h3 class="font-round font-extrabold text-emerald-950 text-base">4. OCRの速さと画質</h3>
+            <p>右上の「性能」設定で解析モードを選べます。OCR画像の長辺サイズの上限を変えて、速度と読み取りやすさを調整します。</p>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs sm:text-sm border-separate border-spacing-y-1">
+                <tbody>
+                  <tr><th class="bg-white rounded-l-lg px-2 py-1.5">⚡ 超高速</th><td class="bg-white rounded-r-lg px-2 py-1.5">720px。処理を軽くしたいとき向け。</td></tr>
+                  <tr><th class="bg-white rounded-l-lg px-2 py-1.5">⚖️ 標準</th><td class="bg-white rounded-r-lg px-2 py-1.5">920px。通常利用の初期設定。</td></tr>
+                  <tr><th class="bg-white rounded-l-lg px-2 py-1.5">🔍 高精細</th><td class="bg-white rounded-r-lg px-2 py-1.5">1280px。小さい文字の認識を優先したいとき向け。</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <ul class="list-disc pl-5 space-y-1.5">
+              <li>高精細にすると細かい文字を認識しやすくなる場合がありますが、解析に時間がかかり、メモリも多く使います。</li>
+              <li>「同時並列ワーカー数」は1〜4個です。数を増やすと複数ページの解析が早くなる場合がありますが、端末への負荷も大きくなります。</li>
+              <li>初期値は端末から得られるコア数・メモリの目安をもとに設定されます。動作が重い場合は「超高速」や少ないワーカー数を選んでください。</li>
+            </ul>
+          </section>
+        </div>
+
+        <section class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2">
+          <h3 class="font-round font-extrabold text-slate-900 text-base">うまく読めないとき</h3>
+          <ul class="list-disc pl-5 space-y-1.5">
+            <li>文字が小さい・薄い画像では「高精細」を試し、文字が縦書きなら方向を「縦書き」にして再解析してください。</li>
+            <li>ページ数が多いときは、端末の負荷を見ながらワーカー数を調整してください。</li>
+            <li>OCRや音声合成の結果は、資料の状態や端末・ブラウザーによって変わることがあります。読み上げ内容は画面の文字とも照らして確認してください。</li>
+          </ul>
+        </section>
+      </div>
+
+      <div class="px-5 sm:px-7 py-3 bg-slate-50 border-t border-slate-200 flex justify-end shrink-0">
+        <button id="btnDoneHelpPage" type="button" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-2 rounded-xl text-sm">閉じる</button>
       </div>
     </div>
   </div>
@@ -3973,6 +4056,25 @@
     $('btnOpenTermsModal').addEventListener('click', openTermsModal);
     $('btnCloseTermsModal').addEventListener('click', closeTermsModal);
     $('btnConfirmTermsModal').addEventListener('click', closeTermsModal);
+
+    function closeHelpPage() {
+      $('helpPage').classList.add('hidden');
+    }
+
+    $('btnOpenHelpPage').addEventListener('click', () => {
+      $('helpPage').classList.remove('hidden');
+      $('btnCloseHelpPage').focus();
+    });
+    $('btnCloseHelpPage').addEventListener('click', closeHelpPage);
+    $('btnDoneHelpPage').addEventListener('click', closeHelpPage);
+    $('helpPage').addEventListener('click', (e) => {
+      if (e.target === $('helpPage')) closeHelpPage();
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !$('helpPage').classList.contains('hidden')) {
+        closeHelpPage();
+      }
+    });
 
     async function setTestMode(enable) {
       appState.isTestMode = enable;
