@@ -4,7 +4,7 @@
   <link rel="icon" type="image/png" href="アイコン.png">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>読み読み v0.14</title>
+  <title>読み読み v0.15</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- PDF.js & jsPDF & Tesseract.js -->
@@ -70,7 +70,7 @@
       <div class="flex items-center gap-2 pr-1">
         <img src="./アイコン.png" alt="読み読み" class="w-9 h-9 object-contain rounded-xl shadow-sm">
         <div>
-          <h1 class="font-round font-extrabold text-base sm:text-lg text-slate-800 leading-tight">読み読み <span class="text-[10px] font-bold text-blue-600">v0.14</span></h1>
+          <h1 class="font-round font-extrabold text-base sm:text-lg text-slate-800 leading-tight">読み読み <span class="text-[10px] font-bold text-blue-600">v0.15</span></h1>
           <p class="text-[10px] sm:text-[11px] text-slate-500 hidden xl:block">LD学習・読み上げ＆ノート支援</p>
         </div>
       </div>
@@ -609,7 +609,13 @@
 
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1">かく文字</label>
-          <textarea id="annoTextInput" rows="3" placeholder="こたえや メモを 入力してね" class="w-full border-2 border-slate-300 focus:border-blue-500 rounded-xl p-2.5 text-base font-ud focus:outline-none"></textarea>
+          <div class="flex items-stretch gap-2">
+            <textarea id="annoTextInput" rows="3" placeholder="こたえや メモを 入力してね" class="min-w-0 flex-1 border-2 border-slate-300 focus:border-blue-500 rounded-xl p-2.5 text-base font-ud focus:outline-none"></textarea>
+            <button id="btnVoiceInput" type="button" class="shrink-0 min-w-[76px] rounded-xl border-2 border-violet-300 bg-violet-50 px-2 text-xs font-bold text-violet-900 hover:bg-violet-100" aria-label="音声入力を開始" title="音声入力を開始します">
+              <span class="block text-lg" aria-hidden="true">🎙️</span><span id="voiceInputButtonLabel">音声入力</span>
+            </button>
+          </div>
+          <p id="voiceInputStatus" class="mt-1 min-h-4 text-[11px] text-slate-500" aria-live="polite"></p>
         </div>
 
         <div class="grid grid-cols-2 gap-3">
@@ -957,7 +963,7 @@
       <div class="px-5 sm:px-7 py-4 bg-emerald-50 border-b border-emerald-200 flex items-center justify-between shrink-0">
         <div>
           <h2 id="helpPageTitle" class="font-round font-extrabold text-lg sm:text-2xl text-slate-900">📘 使い方・性能ガイド</h2>
-          <p class="text-xs text-slate-600 mt-1">読み読み v0.14</p>
+          <p class="text-xs text-slate-600 mt-1">読み読み v0.15</p>
         </div>
         <button id="btnCloseHelpPage" type="button" class="text-slate-500 hover:text-slate-800 font-bold text-xl px-2" aria-label="ガイドを閉じる">✕</button>
       </div>
@@ -987,7 +993,7 @@
           <section class="bg-violet-50 border border-violet-200 rounded-2xl p-4 space-y-2">
             <h3 class="font-round font-extrabold text-violet-950 text-base">3. 書き込み・見やすさ補助</h3>
             <ul class="list-disc pl-5 space-y-1.5">
-              <li>「文字」ツールでテキストボックスを開き、プリント上をタップして文字を置けます。キーボードの <kbd class="rounded border border-violet-300 bg-white px-1.5 py-0.5 font-mono text-xs">Ctrl</kbd> + <kbd class="rounded border border-violet-300 bg-white px-1.5 py-0.5 font-mono text-xs">Alt</kbd> + <kbd class="rounded border border-violet-300 bg-white px-1.5 py-0.5 font-mono text-xs">T</kbd> でも入力欄を開けます。</li>
+              <li>「文字」ツールでテキストボックスを開き、プリント上をタップして文字を置けます。入力欄横の「音声入力」で日本語の音声を文字にできます。キーボードの <kbd class="rounded border border-violet-300 bg-white px-1.5 py-0.5 font-mono text-xs">Ctrl</kbd> + <kbd class="rounded border border-violet-300 bg-white px-1.5 py-0.5 font-mono text-xs">Alt</kbd> + <kbd class="rounded border border-violet-300 bg-white px-1.5 py-0.5 font-mono text-xs">T</kbd> でも入力欄を開けます。</li>
               <li>「ペン手書き」「数式」ツールや「ノート・計算用紙」も利用できます。完成したページは「保存」からPNGやPDFに書き出せます。</li>
               <li>「見やすさ補助」では紙の色フィルター、読み取りガイド線、英語音声などを調整できます。</li>
             </ul>
@@ -2884,7 +2890,117 @@
       });
     }
 
+    let textVoiceRecognition = null;
+    let voiceInputPrefix = '';
+    let voiceInputSuffix = '';
+    let voiceInputHasResult = false;
+    let voiceInputErrorMessage = '';
+    let isApplyingVoiceResult = false;
+
+    function updateVoiceInputUi(isListening, statusText = '') {
+      const button = $('btnVoiceInput');
+      if (!button) return;
+      button.className = isListening
+        ? 'shrink-0 min-w-[76px] rounded-xl border-2 border-rose-400 bg-rose-50 px-2 text-xs font-bold text-rose-900 hover:bg-rose-100'
+        : 'shrink-0 min-w-[76px] rounded-xl border-2 border-violet-300 bg-violet-50 px-2 text-xs font-bold text-violet-900 hover:bg-violet-100';
+      button.setAttribute('aria-label', isListening ? '音声入力を停止' : '音声入力を開始');
+      button.title = isListening ? '音声入力を停止します' : '音声入力を開始します';
+      $('voiceInputButtonLabel').textContent = isListening ? '停止' : '音声入力';
+      $('voiceInputStatus').textContent = statusText;
+    }
+
+    function stopTextVoiceInput() {
+      if (!textVoiceRecognition) return;
+      try {
+        textVoiceRecognition.stop();
+      } catch (_) {
+        textVoiceRecognition = null;
+        updateVoiceInputUi(false, voiceInputHasResult ? '音声入力を終了しました' : '音声入力を停止しました');
+      }
+    }
+
+    function startTextVoiceInput() {
+      const SpeechRecognitionApi = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognitionApi) {
+        updateVoiceInputUi(false, 'このブラウザーでは音声入力を利用できません');
+        showToast('このブラウザーは音声入力に対応していません');
+        return;
+      }
+
+      const input = $('annoTextInput');
+      const start = input.selectionStart ?? input.value.length;
+      const end = input.selectionEnd ?? start;
+      voiceInputPrefix = input.value.slice(0, start);
+      voiceInputSuffix = input.value.slice(end);
+      voiceInputHasResult = false;
+      voiceInputErrorMessage = '';
+
+      const recognition = new SpeechRecognitionApi();
+      textVoiceRecognition = recognition;
+      recognition.lang = 'ja-JP';
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.maxAlternatives = 1;
+
+      recognition.onstart = () => updateVoiceInputUi(true, '聞き取り中… 話し終えたら停止を押してください');
+      recognition.onresult = (event) => {
+        let finalText = '';
+        let interimText = '';
+        for (let i = 0; i < event.results.length; i++) {
+          const result = event.results[i];
+          if (!result || !result[0]) continue;
+          if (result.isFinal) finalText += result[0].transcript;
+          else interimText += result[0].transcript;
+        }
+        const transcript = finalText + interimText;
+        if (!transcript) return;
+        voiceInputHasResult = true;
+        isApplyingVoiceResult = true;
+        input.value = voiceInputPrefix + transcript + voiceInputSuffix;
+        const cursor = voiceInputPrefix.length + transcript.length;
+        input.setSelectionRange(cursor, cursor);
+        isApplyingVoiceResult = false;
+        updateVoiceInputUi(true, interimText ? '聞き取り中…' : '音声を文字にしました');
+      };
+      recognition.onerror = (event) => {
+        const messages = {
+          'not-allowed': 'マイクの使用が許可されていません',
+          'service-not-allowed': '音声認識サービスを利用できません',
+          network: '音声認識の通信に失敗しました',
+          'no-speech': '音声を聞き取れませんでした'
+        };
+        const message = messages[event.error];
+        if (message) {
+          voiceInputErrorMessage = message;
+          updateVoiceInputUi(false, message);
+        }
+      };
+      recognition.onend = () => {
+        if (textVoiceRecognition !== recognition) return;
+        textVoiceRecognition = null;
+        updateVoiceInputUi(false, voiceInputErrorMessage || (voiceInputHasResult ? '音声入力を終了しました' : '音声入力を停止しました'));
+      };
+
+      try {
+        updateVoiceInputUi(false, '音声認識を準備しています…');
+        recognition.start();
+      } catch (error) {
+        textVoiceRecognition = null;
+        updateVoiceInputUi(false, '音声入力を開始できませんでした');
+        console.warn('音声入力を開始できませんでした', error);
+      }
+    }
+
+    $('btnVoiceInput').addEventListener('click', () => {
+      if (textVoiceRecognition) stopTextVoiceInput();
+      else startTextVoiceInput();
+    });
+    $('annoTextInput').addEventListener('input', () => {
+      if (textVoiceRecognition && !isApplyingVoiceResult) stopTextVoiceInput();
+    });
+
     function setToolMode(mode) {
+      if (mode !== 'text') stopTextVoiceInput();
       appState.toolMode = mode;
       document.querySelectorAll('.tool-btn').forEach(btn => {
         const isActive = btn.dataset.tool === mode;
