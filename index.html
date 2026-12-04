@@ -4,7 +4,7 @@
   <link rel="icon" type="image/png" href="アイコン.png">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>読み読み</title>
+  <title>読み読み v0.10</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- PDF.js & jsPDF & Tesseract.js -->
@@ -70,7 +70,7 @@
       <div class="flex items-center gap-2 pr-1">
         <img src="./アイコン.png" alt="読み読み" class="w-9 h-9 object-contain rounded-xl shadow-sm">
         <div>
-          <h1 class="font-round font-extrabold text-base sm:text-lg text-slate-800 leading-tight">読み読み <span class="text-[10px] font-bold text-blue-600">v0.09</span></h1>
+          <h1 class="font-round font-extrabold text-base sm:text-lg text-slate-800 leading-tight">読み読み <span class="text-[10px] font-bold text-blue-600">v0.10</span></h1>
           <p class="text-[10px] sm:text-[11px] text-slate-500 hidden xl:block">LD学習・読み上げ＆ノート支援</p>
         </div>
       </div>
@@ -952,7 +952,7 @@
       <div class="px-5 sm:px-7 py-4 bg-emerald-50 border-b border-emerald-200 flex items-center justify-between shrink-0">
         <div>
           <h2 id="helpPageTitle" class="font-round font-extrabold text-lg sm:text-2xl text-slate-900">📘 使い方・性能ガイド</h2>
-          <p class="text-xs text-slate-600 mt-1">読み読み v0.09</p>
+          <p class="text-xs text-slate-600 mt-1">読み読み v0.10</p>
         </div>
         <button id="btnCloseHelpPage" type="button" class="text-slate-500 hover:text-slate-800 font-bold text-xl px-2" aria-label="ガイドを閉じる">✕</button>
       </div>
@@ -1004,6 +1004,27 @@
               <li>「同時並列ワーカー数」は1〜4個です。数を増やすと複数ページの解析が早くなる場合がありますが、端末への負荷も大きくなります。</li>
               <li>初期値は端末から得られるコア数・メモリの目安をもとに設定されます。動作が重い場合は「超高速」や少ないワーカー数を選んでください。</li>
             </ul>
+
+            <div class="mt-3 rounded-xl border border-emerald-300 bg-white p-3 space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h4 class="font-extrabold text-emerald-950">ページ数で変わる理論上の最短時間・最高速度</h4>
+                <label class="flex items-center gap-2 text-xs font-bold text-slate-700">ページ数
+                  <input id="ocrEstimatePageCount" type="number" min="1" max="5000" value="1" class="w-20 rounded-lg border border-slate-300 px-2 py-1 text-right font-mono" aria-label="見積もり対象ページ数">
+                </label>
+              </div>
+              <p id="ocrEstimatePageCountNote" class="text-xs text-slate-500">現在の資料ページ数を初期値にしています。数を変えると見積もりも更新されます。</p>
+              <div class="grid sm:grid-cols-2 gap-2">
+                <div class="rounded-lg bg-blue-50 border border-blue-100 p-2.5">
+                  <p class="font-extrabold text-blue-950">📄 スキャンPDFをOCR</p>
+                  <p id="pdfOcrEstimate" class="mt-1 text-xs text-blue-900">計算中...</p>
+                </div>
+                <div class="rounded-lg bg-violet-50 border border-violet-100 p-2.5">
+                  <p class="font-extrabold text-violet-950">🖼️ 画像をOCR</p>
+                  <p id="imageOcrEstimate" class="mt-1 text-xs text-violet-900">計算中...</p>
+                </div>
+              </div>
+              <p class="text-[11px] text-slate-500">目安の計算条件：標準サイズ920pxでOCRを1ページ1秒とする理想モデル。選択中の画質設定とワーカー数を反映し、PDFのページ描画は0.2秒/ページ、画像読み込みは0.05秒/ページと仮定しています。実測値ではなく、実際は端末・ページ内容・ブラウザーなどで長くなります。文字情報を含むPDFはOCRを省略して抽出できる場合があり、この見積もりには含めません。</p>
+            </div>
           </section>
         </div>
 
@@ -3988,6 +4009,35 @@
           ? 'perf-preset-btn py-1.5 px-1 rounded-lg border-2 border-blue-600 bg-blue-50 text-blue-900 font-bold text-[11px] text-center'
           : 'perf-preset-btn py-1.5 px-1 rounded-lg border border-slate-300 bg-white font-bold text-[11px] text-center';
       });
+      updateOcrSpeedEstimate();
+    }
+
+    // 画質設定とページ数から、理想条件でのOCR時間・ページ/分を計算する参考値
+    function updateOcrSpeedEstimate() {
+      const pageCountInput = $('ocrEstimatePageCount');
+      const pdfResult = $('pdfOcrEstimate');
+      const imageResult = $('imageOcrEstimate');
+      if (!pageCountInput || !pdfResult || !imageResult) return;
+
+      const rawPageCount = Number.parseInt(pageCountInput.value, 10);
+      const pageCount = Math.min(5000, Math.max(1, Number.isFinite(rawPageCount) ? rawPageCount : 1));
+      const workerCount = Math.min(pageCount, Math.max(1, Number(appState.perfConfig.workerCount) || 2));
+      const maxOcrDim = Number(appState.perfConfig.maxOcrDim) || 920;
+      const secondsPerOcrBatch = Math.pow(maxOcrDim / 920, 2);
+      const ocrBatches = Math.ceil(pageCount / workerCount);
+      const pdfSeconds = pageCount * 0.2 + ocrBatches * secondsPerOcrBatch;
+      const imageSeconds = pageCount * 0.05 + ocrBatches * secondsPerOcrBatch;
+
+      const formatTime = (seconds) => seconds < 60
+        ? `${seconds.toFixed(1)}秒`
+        : `${(seconds / 60).toFixed(1)}分`;
+      const formatEstimate = (seconds, unit) => {
+        const pagesPerMinute = (pageCount / seconds) * 60;
+        return `理論上の最短：約${formatTime(seconds)} ／ 最高：約${pagesPerMinute.toFixed(1)}${unit}/分（${workerCount}ワーカー）`;
+      };
+
+      pdfResult.textContent = formatEstimate(pdfSeconds, 'ページ');
+      imageResult.textContent = formatEstimate(imageSeconds, '枚');
     }
 
     (function initHardwarePerfDefaults() {
@@ -4029,6 +4079,7 @@
       const count = parseInt(e.target.value, 10) || 2;
       appState.perfConfig.workerCount = count;
       $('perfWorkerCountLabel').textContent = `${count}個`;
+      updateOcrSpeedEstimate();
     });
 
     // 起動直後にバックグラウンドでOCRワーカーを事前ウォームアップ（初回画像OCRの待ち時間を短縮）
@@ -4062,9 +4113,17 @@
     }
 
     $('btnOpenHelpPage').addEventListener('click', () => {
+      const pageCountInput = $('ocrEstimatePageCount');
+      const currentPageCount = Math.max(1, appState.pages.length);
+      pageCountInput.value = currentPageCount;
+      $('ocrEstimatePageCountNote').textContent = appState.pages.length > 0
+        ? `現在の資料は${appState.pages.length}ページです。数を変えると別のページ数でも見積もれます。`
+        : '資料が開かれていないため1ページを初期値にしています。数を変えると見積もりも更新されます。';
       $('helpPage').classList.remove('hidden');
+      updateOcrSpeedEstimate();
       $('btnCloseHelpPage').focus();
     });
+    $('ocrEstimatePageCount').addEventListener('input', updateOcrSpeedEstimate);
     $('btnCloseHelpPage').addEventListener('click', closeHelpPage);
     $('btnDoneHelpPage').addEventListener('click', closeHelpPage);
     $('helpPage').addEventListener('click', (e) => {
