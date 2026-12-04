@@ -1,0 +1,4238 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>読み読み v0.12</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- PDF.js & jsPDF & Tesseract.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <!-- UDデジタル教科書体に近い読みやすいGoogle Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=M+PLUS+Rounded+1c:wght@700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'BIZ UDPGothic', -apple-system, BlinkMacSystemFont, sans-serif;
+      overscroll-behavior: none;
+    }
+    .font-round {
+      font-family: 'M PLUS Rounded 1c', 'BIZ UDPGothic', sans-serif;
+    }
+    .font-ud {
+      font-family: 'BIZ UDPGothic', sans-serif;
+    }
+    /* 分数・数式表示用の美しいスタイル */
+    .math-frac {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      vertical-align: middle;
+      margin: 0 3px;
+      line-height: 1.05;
+    }
+    .math-frac-num {
+      border-bottom: 2px solid currentColor;
+      padding: 0 4px 1px 4px;
+    }
+    .math-frac-den {
+      padding: 1px 4px 0 4px;
+    }
+    /* カスタムスクロールバー */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 h-screen flex flex-col overflow-hidden select-none">
+
+  <!-- ===================================================================== -->
+  <!-- 上部メインツールバー                                                   -->
+  <!-- ===================================================================== -->
+  <header class="bg-white border-b-2 border-slate-200 px-3 py-2 flex items-center justify-between gap-2 flex-wrap shrink-0 z-30 shadow-sm">
+    <!-- 左：アプリタイトル＆読み込み・カメラ・ノート作成 -->
+    <div class="flex items-center gap-2 flex-wrap">
+      <div class="flex items-center gap-2 pr-1">
+        <img src="./アイコン.png" alt="読み読み" class="w-9 h-9 object-contain rounded-xl shadow-sm">
+        <div>
+          <h1 class="font-round font-extrabold text-base sm:text-lg text-slate-800 leading-tight">読み読み <span class="text-[10px] font-bold text-blue-600">v0.12</span></h1>
+          <p class="text-[10px] sm:text-[11px] text-slate-500 hidden xl:block">LD学習・読み上げ＆ノート支援</p>
+        </div>
+      </div>
+
+      <!-- 新規開く -->
+      <label class="cursor-pointer bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white text-xs sm:text-sm font-bold px-3 py-2 rounded-xl transition flex items-center gap-1.5 shadow-sm">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+        <span>ひらく</span>
+        <input type="file" id="fileInputNew" accept="application/pdf,image/*" class="hidden">
+      </label>
+
+      <!-- ページ追加（画像/PDF） -->
+      <label id="btnAppendFileWrapper" class="hidden cursor-pointer bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs sm:text-sm font-bold px-2.5 py-2 rounded-xl transition items-center gap-1">
+        <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+        <span class="hidden sm:inline">ページ追加</span>
+        <input type="file" id="fileInputAppend" accept="application/pdf,image/*" class="hidden">
+      </label>
+
+      <!-- ノート・計算用紙作成ボタン -->
+      <button id="btnOpenNoteTemplateModal" type="button" class="bg-amber-500 hover:bg-amber-600 active:scale-[0.99] text-white text-xs sm:text-sm font-bold px-3 py-2 rounded-xl transition flex items-center gap-1.5 shadow-sm" title="白紙・コーネル式・計算用紙を追加">
+        <span>📝</span>
+        <span>ノート・計算用紙</span>
+      </button>
+
+      <!-- カメラ撮影ボタン -->
+      <button id="btnOpenCamera" type="button" class="bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white text-xs sm:text-sm font-bold px-3 py-2 rounded-xl transition flex items-center gap-1.5 shadow-sm">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        <span class="hidden md:inline">カメラ撮影</span>
+      </button>
+    </div>
+
+    <!-- 中央：操作ツール切替（囲んでよむ / ペン手書き / 文字 / 数式） -->
+    <div id="toolModeGroup" class="hidden items-center bg-slate-100 p-1 rounded-xl border border-slate-300 gap-1">
+      <button type="button" data-tool="read" class="tool-btn px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1 bg-blue-600 text-white shadow-sm transition">
+        <span>🔊</span>
+        <span>囲んでよむ</span>
+      </button>
+      <button type="button" data-tool="pen" class="tool-btn px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1 text-slate-700 hover:bg-white transition">
+        <span>🖊️</span>
+        <span>ペン手書き</span>
+      </button>
+      <button type="button" data-tool="text" title="テキストボックスを開く (Ctrl+Alt+T)" class="tool-btn px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1 text-slate-700 hover:bg-white transition">
+        <span>✏️</span>
+        <span>文字</span>
+      </button>
+      <button type="button" data-tool="math" class="tool-btn px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1 text-slate-700 hover:bg-white transition">
+        <span class="font-round font-extrabold text-indigo-600 text-sm">½</span>
+        <span>数式</span>
+      </button>
+    </div>
+
+    <!-- 右：読み上げ速度・停止・LD補助・保存 -->
+    <div class="flex items-center gap-2 flex-wrap">
+      <!-- 読み上げ速度（0.5x〜10.0x・0.05刻み・数値直接入力対応） -->
+      <div class="flex items-center gap-1.5 bg-slate-100 border border-slate-300 px-2.5 py-1 rounded-xl">
+        <span class="text-xs font-bold text-slate-600">はやさ</span>
+        <input id="rateSlider" type="range" min="0.5" max="10.0" step="0.05" value="1.0" title="次に開始する読み上げの速さ" aria-label="読み上げ速度" class="w-20 sm:w-28 accent-blue-600 cursor-pointer">
+        <div class="flex items-center bg-white border border-slate-300 rounded-lg px-1">
+          <input id="rateNumberInput" type="number" min="0.5" max="10.0" step="0.05" value="1.00" title="次に開始する読み上げの速さ" aria-label="読み上げ速度を数値で入力" class="w-12 text-xs font-mono font-bold text-blue-700 text-right focus:outline-none">
+          <span class="text-[11px] font-bold text-slate-500 pl-0.5">x</span>
+        </div>
+      </div>
+
+      <!-- 範囲選択読み上げモード切替（なぞって即読み / 1→2連続予約 / 選択後に読む） -->
+      <button id="btnToggleSelectReadMode" type="button" class="bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-300 text-xs font-bold px-2.5 py-1.5 rounded-xl flex items-center gap-1 transition" title="範囲選択したときの読み上げ動作を切り替えます（連続予約・即上書き・手動読み上げ）">
+        <span id="selectReadModeIcon">⏭️</span>
+        <span id="selectReadModeLabel" class="hidden lg:inline">1→2連続予約</span>
+      </button>
+
+      <!-- 予約キュー件数バッジ（予約があるとき表示） -->
+      <span id="speechQueueBadge" class="hidden bg-amber-400 text-amber-950 text-xs font-extrabold px-2 py-1 rounded-xl shadow-sm cursor-pointer" title="クリックで予約欄・履歴をひらく">
+        待機: 0件
+      </span>
+
+      <!-- 一時停止 / 再開ボタン -->
+      <button id="btnPauseResumeSpeak" type="button" class="hidden bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-bold px-3 py-1.5 rounded-xl shadow-sm flex items-center gap-1 transition" title="読み上げを一時停止・再開します">
+        <span id="pauseResumeIcon">⏸</span>
+        <span id="pauseResumeLabel" class="hidden sm:inline">一時停止</span>
+      </button>
+
+      <!-- 停止ボタン -->
+      <button id="btnStopSpeak" type="button" class="bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-bold px-3 py-1.5 rounded-xl shadow-sm flex items-center gap-1 transition">
+        <span>⏹</span>
+        <span class="hidden sm:inline">とめる</span>
+      </button>
+
+      <!-- 予約欄・読み上げ履歴パネル切替ボタン -->
+      <div class="relative">
+        <button id="btnToggleQueueHistoryPanel" type="button" class="bg-sky-100 hover:bg-sky-200 text-sky-950 border border-sky-300 text-xs sm:text-sm font-bold px-2.5 py-1.5 rounded-xl flex items-center gap-1 transition" title="読み上げ予約欄と読み上げ履歴を表示します">
+          <span>📋</span>
+          <span class="hidden md:inline">予約・履歴</span>
+          <span id="queueHistoryCountPill" class="hidden bg-sky-700 text-white text-[10px] font-extrabold px-1.5 py-0.2 rounded-full">0</span>
+        </button>
+
+        <!-- 予約欄＆読み上げ履歴 ポップオーバーパネル -->
+        <div id="queueHistoryPanel" class="hidden absolute right-0 mt-1.5 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border-2 border-slate-300 p-3.5 z-50 text-xs space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+            <div class="flex items-center gap-1.5">
+              <button type="button" data-qh-tab="queue" class="qh-tab-btn px-2.5 py-1 rounded-lg bg-blue-600 text-white font-extrabold text-xs">
+                ⏭️ 予約欄 (<span id="qhQueueTabCount">0</span>)
+              </button>
+              <button type="button" data-qh-tab="history" class="qh-tab-btn px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs">
+                🕒 読み上げ履歴 (<span id="qhHistoryTabCount">0</span>)
+              </button>
+            </div>
+            <button id="btnCloseQueueHistoryPanel" type="button" class="text-slate-400 hover:text-slate-700 font-bold text-sm px-1">✕</button>
+          </div>
+
+          <!-- タブ1：予約欄（1→2連続予約の待機リスト＆削除） -->
+          <div id="qhQueueSection" class="space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold text-slate-500">次に順番に読み上げる予約リスト</span>
+              <button id="btnClearAllQueue" type="button" class="text-[11px] font-bold text-rose-600 hover:underline">すべて削除</button>
+            </div>
+            <div id="speechQueueListEl" class="max-h-60 overflow-y-auto space-y-1.5 pr-0.5">
+              <p class="text-center text-slate-400 py-6 text-xs">現在予約されている項目はありません</p>
+            </div>
+          </div>
+
+          <!-- タブ2：読み上げ履歴（PDFを変更すると自動クリア） -->
+          <div id="qhHistorySection" class="hidden space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold text-slate-500">読み上げた履歴（新しいPDFでリセット）</span>
+              <button id="btnClearSpeechHistory" type="button" class="text-[11px] font-bold text-rose-600 hover:underline">履歴を消す</button>
+            </div>
+            <div id="speechHistoryListEl" class="max-h-60 overflow-y-auto space-y-1.5 pr-0.5">
+              <p class="text-center text-slate-400 py-6 text-xs">まだ読み上げ履歴はありません</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- LDサポート（カラーオーバーレイ＆ルーラー）切替 -->
+      <button id="btnToggleLdAssist" type="button" class="bg-purple-100 hover:bg-purple-200 text-purple-900 border border-purple-300 text-xs sm:text-sm font-bold px-2.5 py-1.5 rounded-xl flex items-center gap-1 transition" title="読みやすさ補助（色フィルター・ガイド線・英語音声設定）">
+        <span>👓</span>
+        <span class="hidden md:inline">見やすさ補助</span>
+      </button>
+
+      <!-- 保存・書き出し -->
+      <button id="btnExportModal" type="button" class="hidden bg-slate-800 hover:bg-slate-700 text-white text-xs sm:text-sm font-bold px-3 py-1.5 rounded-xl flex items-center gap-1 shadow-sm transition">
+        <span>💾</span>
+        <span class="hidden sm:inline">保存</span>
+      </button>
+
+      <!-- ちっちゃな性能パネルボタン -->
+      <div class="relative">
+        <button id="btnTogglePerfPanel" type="button" class="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-[11px] font-bold px-2 py-1.5 rounded-xl flex items-center gap-1 transition" title="PC性能にあわせてOCR速度と画質を調整します">
+          <span>⚙️</span>
+          <span id="perfPresetShortLabel">性能:標準</span>
+        </button>
+
+        <!-- コンパクト性能パネル ポップオーバー -->
+        <div id="perfMiniPanel" class="hidden absolute right-0 mt-1.5 w-64 bg-white rounded-2xl shadow-2xl border-2 border-slate-300 p-3 z-50 text-xs space-y-2.5">
+          <div class="flex items-center justify-between border-b border-slate-200 pb-1.5">
+            <span class="font-extrabold text-slate-800 flex items-center gap-1"><span>⚙️</span><span>PC性能・OCR設定</span></span>
+            <button id="btnClosePerfPanel" type="button" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+          </div>
+          <div id="pcSpecInfoText" class="text-[10px] text-slate-500 bg-slate-50 px-2 py-1 rounded-lg border border-slate-200">
+            検出中...
+          </div>
+          <div>
+            <span class="block text-[11px] font-bold text-slate-700 mb-1">解析モード（速度と精度）</span>
+            <div class="grid grid-cols-3 gap-1">
+              <button type="button" data-perf-preset="fast" class="perf-preset-btn py-1.5 px-1 rounded-lg border border-slate-300 bg-white font-bold text-[11px] text-center">⚡超高速</button>
+              <button type="button" data-perf-preset="balanced" class="perf-preset-btn py-1.5 px-1 rounded-lg border-2 border-blue-600 bg-blue-50 text-blue-900 font-bold text-[11px] text-center">⚖️標準</button>
+              <button type="button" data-perf-preset="quality" class="perf-preset-btn py-1.5 px-1 rounded-lg border border-slate-300 bg-white font-bold text-[11px] text-center">🔍高精細</button>
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between text-[11px] font-bold text-slate-700 mb-0.5">
+              <span>同時並列ワーカー数</span>
+              <span id="perfWorkerCountLabel" class="font-mono text-blue-700">2個</span>
+            </div>
+            <input id="perfWorkerSlider" type="range" min="1" max="4" step="1" value="2" class="w-full accent-blue-600 cursor-pointer h-1.5">
+          </div>
+        </div>
+      </div>
+
+      <!-- テストモード（全画面・利用規約/クレジット非表示） -->
+      <button id="btnToggleTestMode" type="button" class="bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 text-[11px] font-bold px-2.5 py-1.5 rounded-xl flex items-center gap-1 transition" title="試験・集中用の全画面テストモードに切り替えます（利用規約・クレジット等は非表示になります）">
+        <span id="testModeIcon">🛡️</span>
+        <span id="testModeLabel" class="hidden sm:inline">テストモード</span>
+      </button>
+
+      <!-- 使い方・性能ガイド -->
+      <button id="btnOpenHelpPage" type="button" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-[11px] sm:text-xs font-bold px-2.5 py-1.5 rounded-xl flex items-center gap-1 transition" title="使い方と性能設定の説明を表示">
+        <span>❔</span>
+        <span>使い方・性能</span>
+      </button>
+
+      <!-- 利用規約 / クレジットボタン（テストモード中は完全非表示） -->
+      <button id="btnOpenTermsModal" type="button" class="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-[11px] font-bold px-2.5 py-1.5 rounded-xl flex items-center gap-1 transition" title="利用規約とクレジットを表示">
+        <span>📜</span>
+        <span class="hidden lg:inline">利用規約/クレジット</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- LDサポート（カラーオーバーレイ＆リーディングルーラー＆英語音声）バー    -->
+  <!-- ===================================================================== -->
+  <div id="ldAssistBar" class="hidden bg-purple-50 border-b border-purple-200 px-4 py-2 flex items-center justify-between gap-4 flex-wrap text-xs z-20">
+    <!-- カラーオーバーレイ -->
+    <div class="flex items-center gap-2 flex-wrap">
+      <span class="font-bold text-purple-950">紙の色フィルター：</span>
+      <button type="button" data-tint="none" class="tint-btn px-2.5 py-1 rounded-lg border-2 border-purple-600 bg-white font-bold text-slate-800">なし</button>
+      <button type="button" data-tint="rgba(254, 240, 138, 0.28)" class="tint-btn px-2.5 py-1 rounded-lg border border-slate-300 bg-yellow-100 font-bold text-slate-800">きいろ</button>
+      <button type="button" data-tint="rgba(187, 247, 208, 0.28)" class="tint-btn px-2.5 py-1 rounded-lg border border-slate-300 bg-green-100 font-bold text-slate-800">みどり</button>
+      <button type="button" data-tint="rgba(191, 219, 254, 0.28)" class="tint-btn px-2.5 py-1 rounded-lg border border-slate-300 bg-blue-100 font-bold text-slate-800">みずいろ</button>
+      <button type="button" data-tint="rgba(254, 205, 211, 0.28)" class="tint-btn px-2.5 py-1 rounded-lg border border-slate-300 bg-rose-100 font-bold text-slate-800">ピンク</button>
+    </div>
+
+    <!-- リーディングルーラー -->
+    <div class="flex items-center gap-2 flex-wrap">
+      <span class="font-bold text-purple-950">読む行ガイド線：</span>
+      <button type="button" data-ruler="off" class="ruler-btn px-2.5 py-1 rounded-lg border-2 border-purple-600 bg-white font-bold text-slate-800">OFF</button>
+      <button type="button" data-ruler="horizontal" class="ruler-btn px-2.5 py-1 rounded-lg border border-slate-300 bg-white font-bold text-slate-800">横ガイド</button>
+      <button type="button" data-ruler="vertical" class="ruler-btn px-2.5 py-1 rounded-lg border border-slate-300 bg-white font-bold text-slate-800">縦ガイド</button>
+    </div>
+
+    <!-- 英語音声＆句読点区切り・なぞり即読み上げ設定 -->
+    <div class="flex items-center gap-2 flex-wrap">
+      <label class="flex items-center gap-1 cursor-pointer bg-white px-2.5 py-1 rounded-lg border border-purple-300 text-xs font-bold text-purple-950">
+        <input type="checkbox" id="chkAutoSpeakOnSelect" checked class="rounded text-blue-600">
+        <span>なぞったらすぐ読む</span>
+      </label>
+      <label class="flex items-center gap-1 cursor-pointer bg-white px-2.5 py-1 rounded-lg border border-purple-300 text-xs font-bold text-purple-950" title="読み上げ中に次の範囲を選択したとき、今の読み上げを途中で切らずに終わってから続けて読みます">
+        <input type="checkbox" id="chkQueueSpeech" checked class="rounded text-blue-600">
+        <span>途中で切らずに順番に読む（1→2連続予約）</span>
+      </label>
+      <label class="flex items-center gap-1 cursor-pointer bg-white px-2.5 py-1 rounded-lg border border-purple-300 text-xs font-bold text-purple-950" title="句点「。」や読点「、」、ピリオドごとに自然な間（ポーズ）を入れて読み上げます">
+        <input type="checkbox" id="chkPauseAtPunctuation" checked class="rounded text-blue-600">
+        <span>句読点でくぎる</span>
+      </label>
+      <select id="englishVoiceSelect" class="bg-white border border-purple-300 rounded-lg px-2 py-1 text-xs font-bold text-slate-800 max-w-[190px]" title="英語ネイティブ音声の選択">
+        <option value="">英語音声: 自動（ネイティブ優先）</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- OCR進捗＆読み上げテキストバー                                          -->
+  <!-- ===================================================================== -->
+  <div id="statusSpeechBar" class="hidden bg-slate-800 text-white px-3 py-1.5 flex items-center justify-between gap-3 text-xs shrink-0 z-20">
+    <!-- OCRステータス -->
+    <div class="flex items-center gap-2 shrink-0">
+      <span id="ocrStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-600/30 border border-emerald-400/50 text-emerald-200 font-bold">
+        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+        <span id="ocrStatusText">解析準備完了</span>
+      </span>
+      <select id="docDirectionSelect" class="bg-slate-700 border border-slate-600 rounded-lg px-2 py-0.5 text-xs font-bold text-white" title="文字の向きを変更して再解析">
+        <option value="horizontal">横書き</option>
+        <option value="vertical">縦書き</option>
+      </select>
+      <button id="btnReOcrAll" type="button" class="bg-slate-700 hover:bg-slate-600 px-2 py-0.5 rounded-lg text-[11px] font-bold border border-slate-500">再解析</button>
+    </div>
+
+    <!-- 現在読み上げ中のテキスト表示・再読み上げ -->
+    <div class="flex-1 flex items-center gap-2 min-w-0">
+      <span class="text-slate-400 shrink-0 font-bold">よみあげ：</span>
+      <input id="spokenTextInput" type="text" placeholder="文字をドラッグでなぞると、ここにテキストが表示されてすぐ読み上げます" class="flex-1 bg-slate-900/90 border border-slate-600 rounded-lg px-2.5 py-1 text-xs sm:text-sm text-amber-200 font-ud focus:outline-none focus:border-blue-400 min-w-0">
+      <button id="btnReplayText" type="button" class="bg-blue-600 hover:bg-blue-500 text-white font-bold px-2.5 py-1 rounded-lg shrink-0">🔊 もう一度</button>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- メインワークスペース                                                   -->
+  <!-- ===================================================================== -->
+  <main id="workspaceContainer" class="flex-1 flex overflow-hidden relative">
+
+    <!-- 左サイドバー：ページ一覧＆ピン止め管理 -->
+    <aside id="pageSidebar" class="hidden w-36 sm:w-44 bg-white border-r-2 border-slate-200 flex-col shrink-0 z-10 transition-all">
+      <div class="p-2.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div class="flex items-center gap-1.5">
+          <span class="text-xs font-extrabold text-slate-700">ページ一覧</span>
+          <span id="pageCountBadge" class="text-[11px] font-bold bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded-full">0枚</span>
+        </div>
+        <button id="btnCollapseSidebar" type="button" class="text-slate-500 hover:text-slate-800 hover:bg-slate-200 rounded-lg px-1.5 py-0.5 text-xs font-bold" title="ページ一覧を閉じる">◀</button>
+      </div>
+      <div id="thumbnailList" class="flex-1 overflow-y-auto p-2 space-y-2.5"></div>
+    </aside>
+
+    <!-- サイドバーを閉じているときの展開タブボタン -->
+    <button id="btnExpandSidebar" type="button" class="hidden absolute left-2 bottom-4 z-30 bg-white/95 hover:bg-blue-50 text-slate-800 border-2 border-slate-300 shadow-lg rounded-xl px-2.5 py-2 text-xs font-extrabold items-center gap-1 transition" title="ページ一覧をひらく">
+      <span>📑</span>
+      <span>ページ一覧 ▶</span>
+    </button>
+
+    <!-- 中央：メイン表示エリア（ウェルカム画面 または メインページ＆ピン止め分割表示） -->
+    <div id="canvasSplitContainer" class="flex-1 flex overflow-hidden relative bg-slate-200">
+
+      <!-- ウェルカム画面（初期表示） -->
+      <div id="welcomeScreen" class="flex-1 flex items-center justify-center p-4 overflow-y-auto">
+        <div class="max-w-3xl w-full bg-white rounded-3xl shadow-xl border-2 border-slate-200 p-6 sm:p-10 text-center">
+          <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-blue-100 text-blue-600 mb-4">
+            <svg class="w-9 h-9" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+            </svg>
+          </div>
+          <h2 class="font-round font-extrabold text-2xl sm:text-3xl text-slate-800 mb-2">読み読み</h2>
+          <p class="text-sm sm:text-base text-slate-600 mb-6 leading-relaxed">
+            プリントや教科書を読み込むと、<strong>すべてのページの文字を高速で自動認識</strong>。<br>
+            iPadのように青くなぞるだけで英語も数式も流暢に読み上げ、計算用紙にApple Pencilで手書きできます。
+          </p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+            <label class="cursor-pointer bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-4 rounded-2xl shadow-md transition flex flex-col items-center justify-center gap-1.5">
+              <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+              <span class="text-sm sm:text-base">PDF・画像をひらく</span>
+              <input type="file" id="fileInputWelcome" accept="application/pdf,image/*" class="hidden">
+            </label>
+
+            <button id="btnCameraWelcome" type="button" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-4 px-4 rounded-2xl shadow-md transition flex flex-col items-center justify-center gap-1.5">
+              <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+              <span class="text-sm sm:text-base">カメラでプリント撮影</span>
+            </button>
+
+            <button id="btnCalcSheetWelcome" type="button" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-4 px-4 rounded-2xl shadow-md transition flex flex-col items-center justify-center gap-1.5">
+              <span class="text-2xl">🧮</span>
+              <span class="text-sm sm:text-base">計算用紙・ノートをひらく</span>
+            </button>
+
+            <button id="btnLoadDemoWorksheet" type="button" class="bg-amber-500 hover:bg-amber-600 text-white font-bold py-4 px-4 rounded-2xl shadow-md transition flex flex-col items-center justify-center gap-1.5">
+              <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              <span class="text-sm sm:text-base">さんすう・英語サンプル</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left bg-slate-50 p-4 rounded-2xl border border-slate-200 text-xs text-slate-600">
+            <div>
+              <p class="font-bold text-slate-800 mb-1">1. 向きを選んで全ページ一括OCR</p>
+              <p>縦書き・横書き・自動判定を選ぶと全ページを一気に文字認識して待機時間をなくします。</p>
+            </div>
+            <div>
+              <p class="font-bold text-slate-800 mb-1">2. 青くなぞって即読み上げ</p>
+              <p>単語・1文（。まで）・段落のワンタップ選択や、日英ネイティブ音声・句読点ポーズに対応。</p>
+            </div>
+            <div>
+              <p class="font-bold text-slate-800 mb-1">3. 計算用紙ピン止め＆手書き</p>
+              <p>問題プリントの横に計算用紙やコーネル式ノートをピン止めし、Apple Pencilで手書きできます。</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- プライマリビュー（現在のページ） -->
+      <section id="primaryPane" class="hidden flex-1 flex-col min-w-0 overflow-hidden relative" style="flex: 1 1 50%;">
+        <!-- ページ上部コントロールバー -->
+        <div class="bg-white/95 border-b border-slate-300 px-3 py-1.5 flex items-center justify-between gap-2 shrink-0">
+          <div class="flex items-center gap-1.5">
+            <button id="btnToggleSidebarHeader" type="button" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-xs border border-slate-300" title="左のページ一覧を開閉">📑</button>
+            <button id="btnPrevPage" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-xs border border-slate-300">◀ まえ</button>
+            <span id="primaryPageTitle" class="text-xs sm:text-sm font-extrabold text-slate-800 px-1">1 / 1 ページ</span>
+            <button id="btnNextPage" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-xs border border-slate-300">つぎ ▶</button>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <!-- クイック計算用紙追加＆ピン止め -->
+            <button id="btnQuickPinnedCalc" type="button" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-300 text-xs font-bold flex items-center gap-1 transition" title="算数・数学用の計算用紙を追加して横にピン止め表示します">
+              <span>🧮</span>
+              <span class="hidden xl:inline">計算用紙を横に開く</span>
+            </button>
+
+            <!-- ページ全体読み上げ -->
+            <button id="btnReadWholePrimary" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1 shadow-sm">
+              <span>🔊</span>
+              <span>全部よむ</span>
+            </button>
+
+            <!-- このページをピン止め -->
+            <button id="btnTogglePinPrimary" type="button" class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-xs font-bold flex items-center gap-1 transition" title="このページを横にピン止めして並べます">
+              <span>📌</span>
+              <span id="btnPinLabel">ピン止め</span>
+            </button>
+
+            <!-- ズーム操作（メイン画面専用） -->
+            <div class="flex items-center bg-slate-100 rounded-lg border border-slate-300">
+              <button id="btnZoomOut" type="button" class="px-2 py-1 font-bold text-xs hover:bg-slate-200 rounded-l-lg" title="メイン画面を縮小">－</button>
+              <span id="zoomLabel" class="px-2 text-xs font-bold text-slate-700">100%</span>
+              <button id="btnZoomIn" type="button" class="px-2 py-1 font-bold text-xs hover:bg-slate-200 rounded-r-lg" title="メイン画面を拡大">＋</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- スクロールキャンバス領域 -->
+        <div id="primaryScrollArea" class="flex-1 overflow-auto p-4 sm:p-6 flex justify-center items-start relative">
+          <div id="primaryStage" class="relative bg-white shadow-xl rounded-sm select-none" style="transform-origin: top left;">
+            <!-- 下地キャンバス（PDF/画像） -->
+            <canvas id="primaryBaseCanvas" class="block pointer-events-none"></canvas>
+            <!-- Apple Pencil・手書きメモキャンバス -->
+            <canvas id="primaryInkCanvas" class="absolute inset-0 pointer-events-none"></canvas>
+            <!-- OCRハイライト＆ドラッグ選択枠キャンバス -->
+            <canvas id="primaryOverlayCanvas" class="absolute inset-0 pointer-events-none"></canvas>
+            <!-- カラーオーバーレイ（まぶしさ防止フィルター） -->
+            <div id="primaryTintLayer" class="absolute inset-0 pointer-events-none transition-colors duration-200"></div>
+            <!-- テキスト・数式注釈レイヤー -->
+            <div id="primaryAnnotationLayer" class="absolute inset-0 overflow-hidden"></div>
+            <!-- iPad風選択ハンドル＆フローティングメニューレイヤー -->
+            <div id="primarySelectionUILayer" class="absolute inset-0 pointer-events-none z-30"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ピン止めペイン幅リサイズ用ドラッグスプリッター -->
+      <div id="splitResizer" class="hidden w-3 bg-amber-300 hover:bg-amber-500 active:bg-blue-600 cursor-col-resize shrink-0 z-30 flex items-center justify-center transition-colors select-none touch-none" title="左右にドラッグしてピン止め画面の大きさを変更">
+        <div class="w-1 h-12 rounded-full bg-amber-700/70 pointer-events-none"></div>
+      </div>
+
+      <!-- ピン止め比較ビュー（ピン止め中のみ右側に分割表示・独立ズーム＆幅リサイズ対応） -->
+      <section id="pinnedPane" class="hidden flex-col min-w-0 overflow-hidden bg-amber-50/40 relative" style="flex: 0 0 46%;">
+        <div class="bg-amber-100 border-b border-amber-300 px-3 py-1.5 flex items-center justify-between gap-2 shrink-0 flex-wrap">
+          <div class="flex items-center gap-1.5">
+            <span class="text-sm">📌</span>
+            <span id="pinnedPageTitle" class="text-xs sm:text-sm font-extrabold text-amber-950">ピン止め：1ページ</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <!-- ピン止め幅プリセット（広げる・半分・狭める） -->
+            <div class="hidden sm:flex items-center bg-white/80 rounded-lg border border-amber-300 text-[11px] font-bold">
+              <button type="button" data-pin-ratio="35" class="pin-ratio-btn px-1.5 py-1 hover:bg-amber-100 rounded-l-lg" title="ピン止め画面を細くする">細</button>
+              <button type="button" data-pin-ratio="50" class="pin-ratio-btn px-1.5 py-1 hover:bg-amber-100 border-x border-amber-200" title="左右均等にする">半</button>
+              <button type="button" data-pin-ratio="68" class="pin-ratio-btn px-1.5 py-1 hover:bg-amber-100 rounded-r-lg" title="ピン止め画面を大きく広げる">広</button>
+            </div>
+            <!-- ピン止め画面専用 独立ズーム操作 -->
+            <div class="flex items-center bg-white rounded-lg border border-amber-300">
+              <button id="btnPinnedZoomOut" type="button" class="px-2 py-1 font-bold text-xs text-amber-950 hover:bg-amber-100 rounded-l-lg" title="ピン止め画面を縮小">－</button>
+              <span id="pinnedZoomLabel" class="px-2 text-xs font-bold text-amber-950">100%</span>
+              <button id="btnPinnedZoomIn" type="button" class="px-2 py-1 font-bold text-xs text-amber-950 hover:bg-amber-100 rounded-r-lg" title="ピン止め画面を拡大">＋</button>
+            </div>
+            <button id="btnReadWholePinned" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1 shadow-sm">
+              <span>🔊</span>
+              <span>全部よむ</span>
+            </button>
+            <button id="btnClosePinnedPane" type="button" class="px-2.5 py-1 rounded-lg bg-white hover:bg-amber-200 text-amber-950 border border-amber-300 text-xs font-bold">
+              ✕ 閉じる
+            </button>
+          </div>
+        </div>
+
+        <div id="pinnedScrollArea" class="flex-1 overflow-auto p-4 sm:p-6 flex justify-center items-start relative">
+          <div id="pinnedStage" class="relative bg-white shadow-xl rounded-sm select-none">
+            <canvas id="pinnedBaseCanvas" class="block pointer-events-none"></canvas>
+            <canvas id="pinnedInkCanvas" class="absolute inset-0 pointer-events-none"></canvas>
+            <canvas id="pinnedOverlayCanvas" class="absolute inset-0 pointer-events-none"></canvas>
+            <div id="pinnedTintLayer" class="absolute inset-0 pointer-events-none transition-colors duration-200"></div>
+            <div id="pinnedAnnotationLayer" class="absolute inset-0 overflow-hidden"></div>
+            <div id="pinnedSelectionUILayer" class="absolute inset-0 pointer-events-none z-30"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- リーディングルーラー（追従ガイド線） -->
+      <div id="readingRulerEl" class="hidden pointer-events-none fixed z-40 bg-amber-300/35 border-y-2 border-amber-500 shadow-sm"></div>
+    </div>
+
+    <!-- 右側：ペン手書き・テキスト・かんたん数式プロパティパネル -->
+    <aside id="editorSidePanel" class="hidden w-80 sm:w-96 bg-white border-l-2 border-slate-200 flex-col shrink-0 z-20 overflow-y-auto">
+      
+      <!-- 0. Apple Pencil・手書きペン設定パネル -->
+      <div id="penToolPanel" class="hidden p-4 space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+          <h3 class="font-round font-extrabold text-base text-slate-800 flex items-center gap-1.5">
+            <span>🖊️</span> <span>Apple Pencil・ペン手書き</span>
+          </h3>
+          <button type="button" class="close-side-panel text-slate-400 hover:text-slate-700 font-bold text-sm">✕</button>
+        </div>
+
+        <div class="bg-blue-50 border border-blue-200 rounded-xl p-3 text-xs text-blue-900 leading-relaxed">
+          Apple Pencil・指・マウスで直接メモや筆算を書き込めます。筆圧にも対応しています。
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">ペンのしゅるい</label>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" data-pen-kind="pen" class="pen-kind-btn py-2 px-2 rounded-xl border-2 border-blue-600 bg-blue-50 text-blue-900 font-bold text-xs flex flex-col items-center gap-0.5">
+              <span>🖊️</span><span>ペン</span>
+            </button>
+            <button type="button" data-pen-kind="marker" class="pen-kind-btn py-2 px-2 rounded-xl border border-slate-300 bg-white text-slate-700 font-bold text-xs flex flex-col items-center gap-0.5">
+              <span>🖍️</span><span>マーカー</span>
+            </button>
+            <button type="button" data-pen-kind="eraser" class="pen-kind-btn py-2 px-2 rounded-xl border border-slate-300 bg-white text-slate-700 font-bold text-xs flex flex-col items-center gap-0.5">
+              <span>🧽</span><span>消しゴム</span>
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">ペンの色</label>
+          <div class="flex items-center gap-2 flex-wrap">
+            <button type="button" data-pcolor="#0f172a" class="pcolor-btn w-8 h-8 rounded-full bg-slate-900 ring-2 ring-offset-2 ring-blue-500" title="くろ"></button>
+            <button type="button" data-pcolor="#dc2626" class="pcolor-btn w-8 h-8 rounded-full bg-red-600" title="あか"></button>
+            <button type="button" data-pcolor="#2563eb" class="pcolor-btn w-8 h-8 rounded-full bg-blue-600" title="あお"></button>
+            <button type="button" data-pcolor="#059669" class="pcolor-btn w-8 h-8 rounded-full bg-emerald-600" title="みどり"></button>
+            <button type="button" data-pcolor="#f59e0b" class="pcolor-btn w-8 h-8 rounded-full bg-amber-400" title="きいろ"></button>
+            <button type="button" data-pcolor="#ec4899" class="pcolor-btn w-8 h-8 rounded-full bg-pink-500" title="ピンク"></button>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex justify-between text-xs font-bold text-slate-700 mb-1">
+            <span>ふとさ</span>
+            <span id="penWidthLabel" class="font-mono text-blue-700">4px</span>
+          </div>
+          <input id="penWidthSlider" type="range" min="2" max="24" step="1" value="4" class="w-full cursor-pointer">
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200">
+          <button id="btnUndoInk" type="button" class="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-bold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-1">
+            <span>↩️</span> <span>1つ戻す</span>
+          </button>
+          <button id="btnClearCurrentInk" type="button" class="bg-rose-600 hover:bg-rose-700 text-white font-bold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-1 shadow-sm" title="このページの手書きをワンボタンで消去します">
+            <span>🧹</span> <span>手書きを全消し</span>
+          </button>
+        </div>
+        <button id="btnClearPinnedInk" type="button" class="w-full bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 font-bold py-2 px-3 rounded-xl text-xs flex items-center justify-center gap-1">
+          <span>📌🧹</span> <span>ピン止め側の計算用紙をワンボタンでクリア</span>
+        </button>
+      </div>
+
+      <!-- A. テキスト書き込み設定パネル -->
+      <div id="textToolPanel" class="hidden p-4 space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+          <h3 class="font-round font-extrabold text-base text-slate-800 flex items-center gap-1.5">
+            <span>✏️</span> <span>UDフォントで文字をかく</span>
+          </h3>
+          <button type="button" class="close-side-panel text-slate-400 hover:text-slate-700 font-bold text-sm">✕</button>
+        </div>
+
+        <div class="bg-blue-50 border border-blue-200 rounded-xl p-3 text-xs text-blue-900 leading-relaxed">
+          プリントの<strong>書きこみたい場所をタップ（クリック）</strong>するか、下のボタンを押して追加できます。<br><span class="font-bold">ショートカット：Ctrl + Alt + T</span>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">かく文字</label>
+          <textarea id="annoTextInput" rows="3" placeholder="こたえや メモを 入力してね" class="w-full border-2 border-slate-300 focus:border-blue-500 rounded-xl p-2.5 text-base font-ud focus:outline-none"></textarea>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">文字の大きさ</label>
+            <select id="annoFontSize" class="w-full border border-slate-300 rounded-xl p-2 text-sm font-bold bg-white">
+              <option value="20">ちいさい (20px)</option>
+              <option value="28" selected>ふつう (28px)</option>
+              <option value="38">おおきい (38px)</option>
+              <option value="52">特大 (52px)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">文字の向き</label>
+            <select id="annoWritingDir" class="w-full border border-slate-300 rounded-xl p-2 text-sm font-bold bg-white">
+              <option value="horizontal">よこ書き</option>
+              <option value="vertical">たて書き</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">文字の色</label>
+          <div class="flex items-center gap-2">
+            <button type="button" data-tcolor="#0f172a" class="tcolor-btn w-8 h-8 rounded-full bg-slate-900 ring-2 ring-offset-2 ring-blue-500"></button>
+            <button type="button" data-tcolor="#dc2626" class="tcolor-btn w-8 h-8 rounded-full bg-red-600"></button>
+            <button type="button" data-tcolor="#2563eb" class="tcolor-btn w-8 h-8 rounded-full bg-blue-600"></button>
+            <button type="button" data-tcolor="#059669" class="tcolor-btn w-8 h-8 rounded-full bg-emerald-600"></button>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">背景ふせん色</label>
+          <div class="flex items-center gap-2">
+            <button type="button" data-tbg="transparent" class="tbg-btn px-2.5 py-1 rounded-lg border-2 border-blue-500 text-xs font-bold bg-white">とうめい</button>
+            <button type="button" data-tbg="rgba(255,255,255,0.92)" class="tbg-btn px-2.5 py-1 rounded-lg border border-slate-300 text-xs font-bold bg-white">しろ</button>
+            <button type="button" data-tbg="rgba(254,249,195,0.95)" class="tbg-btn px-2.5 py-1 rounded-lg border border-slate-300 text-xs font-bold bg-yellow-100">きいろ</button>
+          </div>
+        </div>
+
+        <button id="btnInsertTextCenter" type="button" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl shadow-md text-sm">
+          ＋ ページの真ん中に追加する
+        </button>
+      </div>
+
+      <!-- B. 子ども向け「かんたん数式」ビルダーパネル -->
+      <div id="mathToolPanel" class="hidden p-4 space-y-3">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+          <h3 class="font-round font-extrabold text-base text-indigo-900 flex items-center gap-1.5">
+            <span class="bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-lg">½</span>
+            <span>かんたん数式メーカー</span>
+          </h3>
+          <button type="button" class="close-side-panel text-slate-400 hover:text-slate-700 font-bold text-sm">✕</button>
+        </div>
+
+        <!-- リアルタイム数式プレビュー＆音声読み上げ確認 -->
+        <div class="bg-indigo-50/70 border-2 border-indigo-300 rounded-2xl p-3">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-[11px] font-bold text-indigo-800">いま作っている式（クリックで編集）</span>
+            <button id="btnSpeakMathPreview" type="button" class="bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold px-2 py-0.5 rounded-lg flex items-center gap-1">
+              <span>🔊</span> <span>よみ確認</span>
+            </button>
+          </div>
+          <div id="mathVisualPreview" class="min-h-[56px] bg-white rounded-xl border border-indigo-200 px-3 py-2 flex items-center flex-wrap gap-1 text-2xl font-bold text-slate-900 overflow-x-auto">
+            <span class="text-xs text-slate-400 font-normal">下のボタンで数字や記号をえらんでね</span>
+          </div>
+          <p id="mathReadingPreview" class="text-[11px] text-indigo-700 mt-1.5 font-bold truncate">よみかた：</p>
+        </div>
+
+        <!-- 特殊ブロック（分数・帯分数・累乗・ルート）編集エリア -->
+        <div id="mathSpecialEditor" class="hidden bg-amber-50 border-2 border-amber-300 rounded-xl p-2.5 space-y-2">
+          <div class="flex items-center justify-between">
+            <span id="mathSpecialTitle" class="text-xs font-extrabold text-amber-900">分数を入力</span>
+            <button id="btnCloseSpecialEditor" type="button" class="text-xs font-bold text-amber-800 underline">完了</button>
+          </div>
+          <div id="mathSpecialInputs" class="flex items-center gap-2 justify-center"></div>
+        </div>
+
+        <!-- 数字＆基本記号キーパッド -->
+        <div>
+          <p class="text-[11px] font-bold text-slate-500 mb-1">数字・文字</p>
+          <div class="grid grid-cols-6 gap-1">
+            <button type="button" data-mtoken="7" class="math-key bg-slate-100 hover:bg-slate-200 font-bold py-2 rounded-lg text-base">7</button>
+            <button type="button" data-mtoken="8" class="math-key bg-slate-100 hover:bg-slate-200 font-bold py-2 rounded-lg text-base">8</button>
+            <button type="button" data-mtoken="9" class="math-key bg-slate-100 hover:bg-slate-200 font-bold py-2 rounded-lg text-base">9</button>
+            <button type="button" data-mtoken="＋" class="math-key bg-blue-100 hover:bg-blue-200 text-blue-900 font-extrabold py-2 rounded-lg text-base">＋</button>
+            <button type="button" data-mtoken="－" class="math-key bg-blue-100 hover:bg-blue-200 text-blue-900 font-extrabold py-2 rounded-lg text-base">－</button>
+            <button type="button" id="btnMathBackspace" class="bg-rose-100 hover:bg-rose-200 text-rose-800 font-bold py-2 rounded-lg text-xs">1字消す</button>
+
+            <button type="button" data-mtoken="4" class="math-key bg-slate-100 hover:bg-slate-200 font-bold py-2 rounded-lg text-base">4</button>
+            <button type="button" data-mtoken="5" class="math-key bg-slate-100 hover:bg-slate-200 font-bold py-2 rounded-lg text-base">5</button>
+            <button type="button" data-mtoken="6" class="math-key bg-slate-100 hover:bg-slate-200 font-bold py-2 rounded-lg text-base">6</button>
+            <button type="button" data-mtoken="×" class="math-key bg-blue-100 hover:bg-blue-200 text-blue-900 font-extrabold py-2 rounded-lg text-base">×</button>
+            <button type="button" data-mtoken="÷" class="math-key bg-blue-100 hover:bg-blue-200 text-blue-900 font-extrabold py-2 rounded-lg text-base">÷</button>
+            <button type="button" id="btnMathClear" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-2 rounded-lg text-xs">クリア</button>
+
+            <button type="button" data-mtoken="1" class="math-key bg-slate-100 hover:bg-slate-200 font-bold py-2 rounded-lg text-base">1</button>
+            <button type="button" data-mtoken="2" class="math-key bg-slate-100 hover:bg-slate-200 font-bold py-2 rounded-lg text-base">2</button>
+            <button type="button" data-mtoken="3" class="math-key bg-slate-100 hover:bg-slate-200 font-bold py-2 rounded-lg text-base">3</button>
+            <button type="button" data-mtoken="＝" class="math-key bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-extrabold py-2 rounded-lg text-base">＝</button>
+            <button type="button" data-mtoken="(" class="math-key bg-slate-100 hover:bg-slate-200 font-bold py-2 rounded-lg text-base">(</button>
+            <button type="button" data-mtoken=")" class="math-key bg-slate-100 hover:bg-slate-200 font-bold py-2 rounded-lg text-base">)</button>
+
+            <button type="button" data-mtoken="0" class="math-key bg-slate-100 hover:bg-slate-200 font-bold py-2 rounded-lg text-base">0</button>
+            <button type="button" data-mtoken="." class="math-key bg-slate-100 hover:bg-slate-200 font-bold py-2 rounded-lg text-base">.</button>
+            <button type="button" data-mtoken="x" class="math-key bg-purple-100 hover:bg-purple-200 text-purple-900 font-bold italic py-2 rounded-lg text-base">x</button>
+            <button type="button" data-mtoken="y" class="math-key bg-purple-100 hover:bg-purple-200 text-purple-900 font-bold italic py-2 rounded-lg text-base">y</button>
+            <button type="button" data-mtoken="＜" class="math-key bg-slate-100 hover:bg-slate-200 font-bold py-2 rounded-lg text-sm">＜</button>
+            <button type="button" data-mtoken="＞" class="math-key bg-slate-100 hover:bg-slate-200 font-bold py-2 rounded-lg text-sm">＞</button>
+          </div>
+        </div>
+
+        <!-- 子どもでもワンタップで追加できる「分数・帯分数・累乗・ルート」テンプレート -->
+        <div>
+          <p class="text-[11px] font-bold text-slate-500 mb-1">かんたん分数・特殊な形</p>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button type="button" id="btnAddFraction" class="bg-indigo-100 hover:bg-indigo-200 text-indigo-950 font-bold py-2 px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 border border-indigo-300">
+              <span class="inline-flex flex-col items-center leading-none text-[10px]"><span class="border-b border-indigo-900 px-1">□</span><span>□</span></span>
+              <span>分数（ぶんすう）</span>
+            </button>
+            <button type="button" id="btnAddMixedFraction" class="bg-indigo-100 hover:bg-indigo-200 text-indigo-950 font-bold py-2 px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 border border-indigo-300">
+              <span class="font-extrabold text-sm">□</span>
+              <span class="inline-flex flex-col items-center leading-none text-[10px]"><span class="border-b border-indigo-900 px-1">□</span><span>□</span></span>
+              <span>帯分数</span>
+            </button>
+            <button type="button" id="btnAddPower" class="bg-indigo-100 hover:bg-indigo-200 text-indigo-950 font-bold py-2 px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 border border-indigo-300">
+              <span class="font-extrabold text-sm">x<sup class="text-[10px]">2</sup></span>
+              <span>るい乗（〇乗）</span>
+            </button>
+            <button type="button" id="btnAddSqrt" class="bg-indigo-100 hover:bg-indigo-200 text-indigo-950 font-bold py-2 px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 border border-indigo-300">
+              <span class="font-extrabold text-sm">√□</span>
+              <span>ルート（平方根）</span>
+            </button>
+          </div>
+        </div>
+
+        <button id="btnPlaceMathOnPage" type="button" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-xl shadow-md text-sm flex items-center justify-center gap-1.5">
+          <span>✨</span> <span>この数式をプリントにはりつける</span>
+        </button>
+      </div>
+    </aside>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- モーダル群                                                             -->
+  <!-- ===================================================================== -->
+
+  <!-- [モーダル A] 読み込み時の「横書き・縦書き・自動判定」選択ダイアログ -->
+  <div id="directionChoiceModal" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border-2 border-blue-200 text-center space-y-5">
+      <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-blue-100 text-blue-600 mx-auto">
+        <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129"/></svg>
+      </div>
+      <div>
+        <h3 class="font-round font-extrabold text-xl sm:text-2xl text-slate-900 mb-1">文字の向きをえらんでください</h3>
+        <p id="directionModalDesc" class="text-xs sm:text-sm text-slate-600">
+          選択すると、<strong>すべてのページの文字を一括で高速解析</strong>し、なぞった瞬間にすぐ読み上げできるようになります。
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <button type="button" data-dir-choice="horizontal" class="dir-choice-btn bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-3 rounded-2xl shadow-md transition flex flex-col items-center gap-1.5">
+          <span class="text-2xl">➡️</span>
+          <span class="text-base">横書き</span>
+          <span class="text-[11px] text-blue-100 font-normal">算数・英語・理科など</span>
+        </button>
+
+        <button type="button" data-dir-choice="vertical" class="dir-choice-btn bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-4 px-3 rounded-2xl shadow-md transition flex flex-col items-center gap-1.5">
+          <span class="text-2xl">⬇️</span>
+          <span class="text-base">縦書き</span>
+          <span class="text-[11px] text-emerald-100 font-normal">国語の教科書・物語など</span>
+        </button>
+
+        <button type="button" data-dir-choice="auto" class="dir-choice-btn bg-purple-600 hover:bg-purple-700 text-white font-bold py-4 px-3 rounded-2xl shadow-md transition flex flex-col items-center gap-1.5">
+          <span class="text-2xl">✨</span>
+          <span class="text-base">自動で判定</span>
+          <span class="text-[11px] text-purple-100 font-normal">AIが向きを自動チェック</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- [モーダル B] カメラ撮影モーダル -->
+  <div id="cameraModal" class="hidden fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-2xl w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-round font-extrabold text-lg text-slate-900 flex items-center gap-2">
+          <span>📷</span> <span>プリント・教科書を撮影して追加</span>
+        </h3>
+        <button id="btnCloseCamera" type="button" class="text-slate-500 hover:text-slate-800 font-bold text-lg px-2">✕</button>
+      </div>
+
+      <div class="relative bg-black rounded-2xl overflow-hidden aspect-[4/3] flex items-center justify-center">
+        <video id="cameraVideo" autoplay playsinline class="w-full h-full object-contain"></video>
+        <div id="cameraFallbackBox" class="hidden text-center p-6 text-white space-y-3">
+          <p class="text-sm">カメラのプレビューを起動できませんでした。<br>下のボタンから端末のカメラ・写真アプリで撮影できます。</p>
+          <label class="inline-block cursor-pointer bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-3 rounded-xl">
+            📷 カメラ / 写真を選択する
+            <input type="file" id="cameraNativeFallbackInput" accept="image/*" capture="environment" class="hidden">
+          </label>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between gap-3 flex-wrap">
+        <button id="btnSwitchCamera" type="button" class="bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold px-4 py-2.5 rounded-xl text-xs sm:text-sm">
+          🔄 カメラ切替
+        </button>
+        <div class="flex items-center gap-2">
+          <button id="btnSnapNewDoc" type="button" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-4 py-2.5 rounded-xl text-xs sm:text-sm shadow">
+            📸 撮影して新しく開く
+          </button>
+          <button id="btnSnapAppendPage" type="button" class="hidden bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2.5 rounded-xl text-xs sm:text-sm shadow">
+            ➕ 撮影してページ追加
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- [モーダル C] 保存・書き出しモーダル -->
+  <div id="exportModal" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-round font-extrabold text-lg text-slate-900">💾 書き込んだプリントを保存</h3>
+        <button id="btnCloseExport" type="button" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+      </div>
+      <p class="text-xs text-slate-600">手書きメモ・テキスト・数式を合成した状態で保存できます。</p>
+      <div class="space-y-2.5">
+        <button id="btnDownloadCurrentPng" type="button" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-xl text-sm flex items-center justify-center gap-2 shadow">
+          <span>🖼️</span> <span>いま開いているページを画像 (PNG) で保存</span>
+        </button>
+        <button id="btnDownloadAllPdf" type="button" class="w-full bg-slate-800 hover:bg-slate-700 text-white font-bold py-3 px-4 rounded-xl text-sm flex items-center justify-center gap-2 shadow">
+          <span>📄</span> <span>全ページをまとめて PDF で保存</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- [モーダル D] ノート・計算用紙テンプレート作成モーダル -->
+  <div id="noteTemplateModal" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl border-2 border-amber-200 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-round font-extrabold text-lg sm:text-xl text-slate-900 flex items-center gap-2">
+          <span>📝</span> <span>ノート・計算用紙を追加する</span>
+        </h3>
+        <button id="btnCloseNoteTemplate" type="button" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
+      </div>
+      <p class="text-xs text-slate-600">
+        使いたい用紙の形式を選んでください。追加した用紙は<strong>ピン止め（📌）して問題プリントと並べて計算やメモ</strong>ができます。
+      </p>
+
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+        <button type="button" data-note-tpl="calc_grid" class="note-tpl-btn bg-indigo-50 hover:bg-indigo-600 text-indigo-950 hover:text-white border-2 border-indigo-400 rounded-2xl p-3.5 text-left transition shadow-sm">
+          <div class="text-xl mb-1">🧮</div>
+          <div class="font-round font-extrabold text-sm">算数・数学 計算用紙</div>
+          <div class="text-[11px] opacity-80 mt-0.5">筆算・図形に便利な方眼マス目</div>
+        </button>
+
+        <button type="button" data-note-tpl="cornell" class="note-tpl-btn bg-amber-50 hover:bg-amber-600 text-amber-950 hover:text-white border-2 border-amber-400 rounded-2xl p-3.5 text-left transition shadow-sm">
+          <div class="text-xl mb-1">📐</div>
+          <div class="font-round font-extrabold text-sm">コーネル式ノート</div>
+          <div class="text-[11px] opacity-80 mt-0.5">キーワード・ノート・まとめの3分割</div>
+        </button>
+
+        <button type="button" data-note-tpl="blank" class="note-tpl-btn bg-slate-50 hover:bg-slate-800 text-slate-900 hover:text-white border-2 border-slate-300 rounded-2xl p-3.5 text-left transition shadow-sm">
+          <div class="text-xl mb-1">📄</div>
+          <div class="font-round font-extrabold text-sm">白紙（むじ）</div>
+          <div class="text-[11px] opacity-80 mt-0.5">自由なイラスト・マインドマップに</div>
+        </button>
+
+        <button type="button" data-note-tpl="lined" class="note-tpl-btn bg-blue-50 hover:bg-blue-600 text-blue-950 hover:text-white border-2 border-blue-300 rounded-2xl p-3.5 text-left transition shadow-sm">
+          <div class="text-xl mb-1">📓</div>
+          <div class="font-round font-extrabold text-sm">よこ罫線ノート</div>
+          <div class="text-[11px] opacity-80 mt-0.5">英語の練習や文章のまとめに</div>
+        </button>
+
+        <button type="button" data-note-tpl="vertical_genkou" class="note-tpl-btn bg-emerald-50 hover:bg-emerald-600 text-emerald-950 hover:text-white border-2 border-emerald-300 rounded-2xl p-3.5 text-left transition shadow-sm">
+          <div class="text-xl mb-1">🎋</div>
+          <div class="font-round font-extrabold text-sm">たて書きノート</div>
+          <div class="text-[11px] opacity-80 mt-0.5">国語の感想文や漢字練習に</div>
+        </button>
+      </div>
+
+      <div class="pt-2 border-t border-slate-200 flex items-center justify-between flex-wrap gap-2">
+        <label class="flex items-center gap-2 text-xs font-bold text-slate-800 cursor-pointer">
+          <input type="checkbox" id="chkPinCreatedNote" checked class="rounded text-amber-500 w-4 h-4">
+          <span>追加したらすぐにピン止め（📌）して横に並べる</span>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- トースト通知 -->
+  <div id="toastBanner" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900/95 text-white px-5 py-3 rounded-2xl shadow-2xl text-xs sm:text-sm font-bold z-50 border border-slate-700 pointer-events-none"></div>
+
+  <!-- [モーダル E] 利用規約 / クレジットモーダル（テストモード中は閲覧不可） -->
+  <div id="termsCreditModal" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl border-2 border-slate-200 overflow-hidden">
+      <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between shrink-0">
+        <h3 class="font-round font-extrabold text-lg sm:text-xl text-slate-900 flex items-center gap-2">
+          <span>📜</span> <span>利用規約・クレジット（読み読み）</span>
+        </h3>
+        <button id="btnCloseTermsModal" type="button" class="text-slate-500 hover:text-slate-800 font-bold text-lg px-2">✕</button>
+      </div>
+
+      <div class="p-6 overflow-y-auto space-y-5 text-xs sm:text-sm text-slate-700 leading-relaxed">
+        <section class="bg-blue-50 border border-blue-200 rounded-2xl p-4 space-y-2">
+          <h4 class="font-round font-extrabold text-blue-950 text-sm sm:text-base">1. 本アプリの目的（LD学習支援専用）</h4>
+          <p>
+            「読み読み」は、LD（学習障害・ディスレクシア等）のある児童・生徒および学習者の読み書き支援を目的として設計された教育・学習補助ツールです。本ツールは学習支援および合理的配慮の目的のみに使用してください。
+          </p>
+        </section>
+
+        <section class="space-y-2">
+          <h4 class="font-round font-extrabold text-slate-900 text-sm sm:text-base">2. 利用規約・プライバシー・免責事項</h4>
+          <ul class="list-disc pl-5 space-y-1.5">
+            <li><strong>端末内ローカル処理：</strong>読み込んだPDF・画像・カメラ撮影データ・手書きメモはすべてお使いの端末（ブラウザメモリ内）で処理され、外部サーバーへ送信・保存されることはありません。</li>
+            <li><strong>著作権の遵守：</strong>教科書やプリント等をスキャン・撮影して利用する際は、著作権法（第35条・第37条等の教育・障害者福祉に関する規定を含む）および学校・試験実施機関のルールに従ってご利用ください。</li>
+            <li><strong>テストモードの利用：</strong>定期考査や入学試験等の合理的配慮環境で使用する場合は、試験監督者の指示のもと「テストモード」を有効にしてください。</li>
+            <li><strong>免責事項：</strong>OCR（文字認識）および音声合成の読み上げ結果には誤認識が含まれる場合があります。重要な数値や問題文は必要に応じて画面上の表示もあわせてご確認ください。</li>
+          </ul>
+        </section>
+
+        <section class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2">
+          <h4 class="font-round font-extrabold text-slate-900 text-sm sm:text-base">3. クレジット・使用オープンソース技術</h4>
+          <ul class="list-disc pl-5 space-y-1 text-xs text-slate-600">
+            <li><strong>アプリ企画・設計：</strong>読み読み（LD学習・読み上げ＆ノート支援プロジェクト）</li>
+            <li><strong>OCRエンジン：</strong>Tesseract.js (Apache License 2.0) — 日本語横書き・縦書き・英語認識</li>
+            <li><strong>PDFレンダリング・生成：</strong>Mozilla PDF.js (Apache License 2.0) / jsPDF (MIT License)</li>
+            <li><strong>ユニバーサルデザイン書体：</strong>BIZ UDPGothic / M PLUS Rounded 1c (SIL Open Font License 1.1)</li>
+            <li><strong>音声合成エンジン：</strong>Web Speech API (SpeechSynthesis)</li>
+          </ul>
+        </section>
+      </div>
+
+      <div class="px-6 py-3 bg-slate-50 border-t border-slate-200 flex justify-end shrink-0">
+        <button id="btnConfirmTermsModal" type="button" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-5 py-2 rounded-xl text-xs sm:text-sm">とじる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- [ガイドページ] 使い方・性能 -->
+  <div id="helpPage" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="helpPageTitle">
+    <div class="bg-white rounded-3xl max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl border-2 border-slate-200 overflow-hidden">
+      <div class="px-5 sm:px-7 py-4 bg-emerald-50 border-b border-emerald-200 flex items-center justify-between shrink-0">
+        <div>
+          <h2 id="helpPageTitle" class="font-round font-extrabold text-lg sm:text-2xl text-slate-900">📘 使い方・性能ガイド</h2>
+          <p class="text-xs text-slate-600 mt-1">読み読み v0.12</p>
+        </div>
+        <button id="btnCloseHelpPage" type="button" class="text-slate-500 hover:text-slate-800 font-bold text-xl px-2" aria-label="ガイドを閉じる">✕</button>
+      </div>
+
+      <div class="p-4 sm:p-7 overflow-y-auto space-y-5 text-sm text-slate-700 leading-relaxed">
+        <div class="grid md:grid-cols-2 gap-4">
+          <section class="bg-blue-50 border border-blue-200 rounded-2xl p-4 space-y-2">
+            <h3 class="font-round font-extrabold text-blue-950 text-base">1. 読みたい資料を開く</h3>
+            <ul class="list-disc pl-5 space-y-1.5">
+              <li>「ひらく」からPDFまたは画像を選びます。カメラ撮影やページ追加も使えます。</li>
+              <li>文字認識が終わると、ページ上の文字を範囲選択して読み上げられます。PDFに文字情報が含まれている場合は、認識が早く終わることがあります。</li>
+              <li>資料の文字方向に合わせて横書き・縦書きを選びます。自動判定がある場合はその選択肢も使えます。</li>
+            </ul>
+          </section>
+
+          <section class="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2">
+            <h3 class="font-round font-extrabold text-amber-950 text-base">2. 範囲を選んで読む</h3>
+            <ul class="list-disc pl-5 space-y-1.5">
+              <li>「囲んでよむ」を選び、読みたい文字をドラッグします。選択した範囲は、読み上げ中に黄色で表示され、発話中の単語はより濃い黄色になります。</li>
+              <li>範囲のハンドルで始まりと終わりを調整できます。選択後に表示される「読む」ボタンでも読み上げを開始できます。</li>
+              <li>速度は「はやさ」で調整します。「とめる」で停止、読み上げ中は一時停止・再開もできます。</li>
+              <li>読み上げテキスト欄の「もう一度」で、入力欄の文章を再生できます。</li>
+            </ul>
+          </section>
+
+          <section class="bg-violet-50 border border-violet-200 rounded-2xl p-4 space-y-2">
+            <h3 class="font-round font-extrabold text-violet-950 text-base">3. 書き込み・見やすさ補助</h3>
+            <ul class="list-disc pl-5 space-y-1.5">
+              <li>「文字」ツールでテキストボックスを開き、プリント上をタップして文字を置けます。キーボードの <kbd class="rounded border border-violet-300 bg-white px-1.5 py-0.5 font-mono text-xs">Ctrl</kbd> + <kbd class="rounded border border-violet-300 bg-white px-1.5 py-0.5 font-mono text-xs">Alt</kbd> + <kbd class="rounded border border-violet-300 bg-white px-1.5 py-0.5 font-mono text-xs">T</kbd> でも入力欄を開けます。</li>
+              <li>「ペン手書き」「数式」ツールや「ノート・計算用紙」も利用できます。完成したページは「保存」からPNGやPDFに書き出せます。</li>
+              <li>「見やすさ補助」では紙の色フィルター、読み取りガイド線、英語音声などを調整できます。</li>
+            </ul>
+          </section>
+
+          <section class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-2">
+            <h3 class="font-round font-extrabold text-emerald-950 text-base">4. OCRの速さと画質</h3>
+            <p>右上の「性能」設定で解析モードを選べます。OCR画像の長辺サイズの上限を変えて、速度と読み取りやすさを調整します。</p>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs sm:text-sm border-separate border-spacing-y-1">
+                <tbody>
+                  <tr><th class="bg-white rounded-l-lg px-2 py-1.5">⚡ 超高速</th><td class="bg-white rounded-r-lg px-2 py-1.5">720px。処理を軽くしたいとき向け。</td></tr>
+                  <tr><th class="bg-white rounded-l-lg px-2 py-1.5">⚖️ 標準</th><td class="bg-white rounded-r-lg px-2 py-1.5">920px。通常利用の初期設定。</td></tr>
+                  <tr><th class="bg-white rounded-l-lg px-2 py-1.5">🔍 高精細</th><td class="bg-white rounded-r-lg px-2 py-1.5">1280px。小さい文字の認識を優先したいとき向け。</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <ul class="list-disc pl-5 space-y-1.5">
+              <li>高精細にすると細かい文字を認識しやすくなる場合がありますが、解析に時間がかかり、メモリも多く使います。</li>
+              <li>「同時並列ワーカー数」は1〜4個です。数を増やすと複数ページの解析が早くなる場合がありますが、端末への負荷も大きくなります。</li>
+              <li>初期値は端末から得られるコア数・メモリの目安をもとに設定されます。動作が重い場合は「超高速」や少ないワーカー数を選んでください。</li>
+            </ul>
+
+            <div class="mt-3 rounded-xl border border-emerald-300 bg-white p-3 space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h4 class="font-extrabold text-emerald-950">ページ数で変わる理論上の最短時間・最高速度</h4>
+                <label class="flex items-center gap-2 text-xs font-bold text-slate-700">ページ数
+                  <input id="ocrEstimatePageCount" type="number" min="1" max="5000" value="1" class="w-20 rounded-lg border border-slate-300 px-2 py-1 text-right font-mono" aria-label="見積もり対象ページ数">
+                </label>
+              </div>
+              <p id="ocrEstimatePageCountNote" class="text-xs text-slate-500">現在の資料ページ数を初期値にしています。数を変えると見積もりも更新されます。</p>
+              <div class="grid sm:grid-cols-2 gap-2">
+                <div class="rounded-lg bg-blue-50 border border-blue-100 p-2.5">
+                  <p class="font-extrabold text-blue-950">📄 スキャンPDFをOCR</p>
+                  <p id="pdfOcrEstimate" class="mt-1 text-xs text-blue-900">計算中...</p>
+                </div>
+                <div class="rounded-lg bg-violet-50 border border-violet-100 p-2.5">
+                  <p class="font-extrabold text-violet-950">🖼️ 画像をOCR</p>
+                  <p id="imageOcrEstimate" class="mt-1 text-xs text-violet-900">計算中...</p>
+                </div>
+              </div>
+              <p class="text-[11px] text-slate-500">目安の計算条件：標準サイズ920pxでOCRを1ページ1秒とする理想モデル。選択中の画質設定とワーカー数を反映し、PDFのページ描画は0.2秒/ページ、画像読み込みは0.05秒/ページと仮定しています。実測値ではなく、実際は端末・ページ内容・ブラウザーなどで長くなります。文字情報を含むPDFはOCRを省略して抽出できる場合があり、この見積もりには含めません。</p>
+            </div>
+          </section>
+        </div>
+
+        <section class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2">
+          <h3 class="font-round font-extrabold text-slate-900 text-base">うまく読めないとき</h3>
+          <ul class="list-disc pl-5 space-y-1.5">
+            <li>文字が小さい・薄い画像では「高精細」を試し、文字が縦書きなら方向を「縦書き」にして再解析してください。</li>
+            <li>ページ数が多いときは、端末の負荷を見ながらワーカー数を調整してください。</li>
+            <li>OCRや音声合成の結果は、資料の状態や端末・ブラウザーによって変わることがあります。読み上げ内容は画面の文字とも照らして確認してください。</li>
+          </ul>
+        </section>
+      </div>
+
+      <div class="px-5 sm:px-7 py-3 bg-slate-50 border-t border-slate-200 flex justify-end shrink-0">
+        <button id="btnDoneHelpPage" type="button" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-2 rounded-xl text-sm">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- メインアプリケーションスクリプト                                       -->
+  <!-- ===================================================================== -->
+  <script>
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    const $ = (id) => document.getElementById(id);
+
+    const appState = {
+      pages: [],
+      currentPageIndex: 0,
+      pinnedPageIndex: null,
+      isSplitPinOpen: false,
+      isSidebarCollapsed: false,
+      pinnedPanePercent: 46,
+      primaryZoom: 0.72,
+      pinnedZoom: 0.72,
+      direction: 'horizontal', // 'horizontal' | 'vertical'
+      toolMode: 'read',        // 'read' | 'pen' | 'text' | 'math'
+      tintColor: 'none',
+      rulerMode: 'off',        // 'off' | 'horizontal' | 'vertical'
+      speechRate: 1.0,
+      preferredEnglishVoiceURI: '',
+
+      // 選択状態（iPad風範囲選択・ハンドル調整）
+      selection: null, // { paneType, pageIdx, startIdx, endIdx, orderedWords }
+      activeSpeechSelection: null, // 再生中の選択範囲は黄色で表示
+      queuedSelections: [], // 連続予約されている選択範囲リスト（青い待機枠表示用）
+      speechQueue: [],      // 1→2順番再生キュー
+      speechHistory: [],    // 読み上げ履歴（PDF新規変更でクリア）
+      isSpeakingNow: false,
+      isPausedNow: false,
+      activePauseTimer: null,
+      activePauseRemainingCallback: null,
+      speechRunId: 0,
+      fallbackHighlightTimer: null,
+
+      // OCRワーカー管理
+      ocrQueueId: 0,
+      ocrWorkers: [],
+      cachedWorkerPool: { lang: null, workers: [] },
+
+      // PC性能プロファイル＆テストモード状態
+      perfConfig: {
+        preset: 'balanced', // 'fast' | 'balanced' | 'quality'
+        maxOcrDim: 920,
+        workerCount: 2
+      },
+      isTestMode: false,
+      testModePasscode: '',
+
+      // テキスト・ペン・数式ビルダー状態
+      textOptions: {
+        color: '#0f172a',
+        bg: 'transparent'
+      },
+      penOptions: {
+        kind: 'pen',
+        color: '#0f172a',
+        width: 4
+      },
+      mathTokens: [],
+      editingMathTokenIndex: null,
+      selectedAnnotationId: null
+    };
+
+    function generateId() {
+      return 'id_' + Math.random().toString(36).slice(2, 10) + '_' + Date.now();
+    }
+
+    let toastTimeout = null;
+    function showToast(msg, duration = 2600) {
+      const el = $('toastBanner');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        el.classList.add('hidden');
+      }, duration);
+    }
+
+    /**
+     * =========================================================================
+     * 1. PDF・画像・デモワークシート読み込み ＆ 向き選択ダイアログ
+     * =========================================================================
+     */
+    let pendingLoadMode = 'new'; // 'new' | 'append'
+    let pendingStartIndex = 0;
+
+    async function handleFilesSelected(files, mode = 'new') {
+      if (!files || files.length === 0) return;
+      const file = files[0];
+
+      try {
+        showToast('ファイルを読み込んでいます...');
+        const newPages = [];
+
+        if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+          const arrayBuffer = await file.arrayBuffer();
+          const pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+          for (let p = 1; p <= pdfDoc.numPages; p++) {
+            const page = await pdfDoc.getPage(p);
+            const viewport = page.getViewport({ scale: 1.75 });
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(viewport.width);
+            canvas.height = Math.round(viewport.height);
+            const ctx = canvas.getContext('2d', { willReadFrequently: true });
+            await page.render({ canvasContext: ctx, viewport }).promise;
+
+            // PDF埋め込みテキストの高速直接抽出（テキストPDFならOCR待ち時間0秒で即座に完了）
+            let embeddedWords = [];
+            try {
+              const textContent = await page.getTextContent();
+              const rawItems = textContent.items || [];
+              rawItems.forEach(item => {
+                const str = (item.str || '').trim();
+                if (!str) return;
+                const tx = pdfjsLib.Util.transform(viewport.transform, item.transform);
+                const fontHeight = Math.hypot(tx[2], tx[3]) || (item.height * 1.75) || 20;
+                const width = Math.max(8, (item.width || str.length * 8) * 1.75);
+                const x0 = Math.max(0, Math.round(tx[4]));
+                const y1 = Math.min(canvas.height, Math.round(tx[5]));
+                const y0 = Math.max(0, Math.round(y1 - fontHeight));
+                const x1 = Math.min(canvas.width, Math.round(x0 + width));
+
+                // 単語・文字単位に分割してiPad風ハンドルや黄色ハイライトが細かく追従できるようにする
+                const tokens = str.match(/[A-Za-z0-9.,!?'"-]+|[^\sA-Za-z0-9]/g) || [str];
+                const totalLen = Math.max(1, str.length);
+                let charCursor = 0;
+                tokens.forEach(tok => {
+                  const idxInStr = str.indexOf(tok, charCursor);
+                  const startRatio = (idxInStr >= 0 ? idxInStr : charCursor) / totalLen;
+                  const endRatio = Math.min(1, ((idxInStr >= 0 ? idxInStr : charCursor) + tok.length) / totalLen);
+                  charCursor = (idxInStr >= 0 ? idxInStr : charCursor) + tok.length;
+
+                  const wx0 = Math.round(x0 + (x1 - x0) * startRatio);
+                  const wx1 = Math.max(wx0 + 4, Math.round(x0 + (x1 - x0) * endRatio));
+                  embeddedWords.push({
+                    text: tok,
+                    confidence: 99,
+                    bbox: { x0: wx0, y0, x1: wx1, y1 }
+                  });
+                });
+              });
+            } catch (_) {}
+
+            const hasEmbeddedText = embeddedWords.length >= 3;
+            newPages.push({
+              id: generateId(),
+              baseCanvas: canvas,
+              inkStrokes: [],
+              width: canvas.width,
+              height: canvas.height,
+              ocrWords: hasEmbeddedText ? embeddedWords : [],
+              ocrDone: hasEmbeddedText,
+              isEmbeddedPdfText: hasEmbeddedText,
+              pinned: false,
+              annotations: []
+            });
+          }
+        } else if (file.type.startsWith('image/')) {
+          const canvas = await imageFileToCanvas(file);
+          newPages.push({
+            id: generateId(),
+            baseCanvas: canvas,
+            inkStrokes: [],
+            width: canvas.width,
+            height: canvas.height,
+            ocrWords: [],
+            ocrDone: false,
+            pinned: false,
+            annotations: []
+          });
+        } else {
+          showToast('PDF または画像ファイルを選択してください');
+          return;
+        }
+
+        if (mode === 'new' || appState.pages.length === 0) {
+          stopSpeech();
+          appState.pages = newPages;
+          appState.currentPageIndex = 0;
+          appState.pinnedPageIndex = null;
+          appState.isSplitPinOpen = false;
+          appState.selection = null;
+          appState.speechHistory = [];
+          renderQueueAndHistoryUI();
+          pendingStartIndex = 0;
+        } else {
+          pendingStartIndex = appState.pages.length;
+          appState.pages.push(...newPages);
+          appState.currentPageIndex = pendingStartIndex;
+        }
+
+        pendingLoadMode = mode;
+        activateWorkspaceUI();
+        renderAllViews();
+
+        $('directionModalDesc').innerHTML = `<strong>${newPages.length}ページ</strong>を読み込みました。向きを選ぶと<strong>全ページの文字を一括で高速解析</strong>します。`;
+        $('directionChoiceModal').classList.remove('hidden');
+      } catch (err) {
+        console.error(err);
+        showToast('ファイルの読み込み中にエラーが発生しました');
+      }
+    }
+
+    function imageFileToCanvas(fileOrBlob) {
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(fileOrBlob);
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 1800;
+          let w = img.naturalWidth;
+          let h = img.naturalHeight;
+          if (w > maxDim || h > maxDim) {
+            const scale = maxDim / Math.max(w, h);
+            w = Math.round(w * scale);
+            h = Math.round(h * scale);
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d', { willReadFrequently: true });
+          ctx.drawImage(img, 0, 0, w, h);
+          URL.revokeObjectURL(url);
+          resolve(canvas);
+        };
+        img.onerror = (e) => {
+          URL.revokeObjectURL(url);
+          reject(e);
+        };
+        img.src = url;
+      });
+    }
+
+    function activateWorkspaceUI() {
+      $('welcomeScreen').classList.add('hidden');
+      updateSidebarVisibility();
+      $('primaryPane').classList.remove('hidden');
+      $('primaryPane').classList.add('flex');
+      $('toolModeGroup').classList.remove('hidden');
+      $('toolModeGroup').classList.add('flex');
+      $('statusSpeechBar').classList.remove('hidden');
+      $('statusSpeechBar').classList.add('flex');
+      $('btnAppendFileWrapper').classList.remove('hidden');
+      $('btnAppendFileWrapper').classList.add('flex');
+      $('btnExportModal').classList.remove('hidden');
+      $('btnExportModal').classList.add('flex');
+      $('btnSnapAppendPage').classList.remove('hidden');
+    }
+
+    function updateSidebarVisibility() {
+      if (appState.pages.length === 0) return;
+      if (appState.isSidebarCollapsed) {
+        $('pageSidebar').classList.add('hidden');
+        $('pageSidebar').classList.remove('flex');
+        $('btnExpandSidebar').classList.remove('hidden');
+        $('btnExpandSidebar').classList.add('flex');
+      } else {
+        $('pageSidebar').classList.remove('hidden');
+        $('pageSidebar').classList.add('flex');
+        $('btnExpandSidebar').classList.add('hidden');
+        $('btnExpandSidebar').classList.remove('flex');
+      }
+    }
+
+    function toggleSidebarCollapsed() {
+      appState.isSidebarCollapsed = !appState.isSidebarCollapsed;
+      updateSidebarVisibility();
+    }
+
+    $('btnCollapseSidebar').addEventListener('click', toggleSidebarCollapsed);
+    $('btnExpandSidebar').addEventListener('click', toggleSidebarCollapsed);
+    $('btnToggleSidebarHeader').addEventListener('click', toggleSidebarCollapsed);
+
+    ['fileInputNew', 'fileInputWelcome'].forEach(id => {
+      $(id).addEventListener('change', (e) => {
+        handleFilesSelected(e.target.files, 'new');
+        e.target.value = '';
+      });
+    });
+
+    $('fileInputAppend').addEventListener('change', (e) => {
+      handleFilesSelected(e.target.files, 'append');
+      e.target.value = '';
+    });
+
+    // 向き選択ダイアログのボタン処理
+    document.querySelectorAll('.dir-choice-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const choice = btn.dataset.dirChoice;
+        $('directionChoiceModal').classList.add('hidden');
+
+        if (choice === 'auto') {
+          updateOcrStatus('向きを自動判定中...', true);
+          const detected = await detectWritingDirectionAuto(appState.pages[pendingStartIndex]);
+          appState.direction = detected;
+          $('docDirectionSelect').value = detected;
+          showToast(`自動判定の結果：「${detected === 'vertical' ? '縦書き' : '横書き'}」で全ページを解析します`);
+        } else {
+          appState.direction = choice;
+          $('docDirectionSelect').value = choice;
+        }
+
+        startBatchOcrFromIndex(pendingStartIndex);
+      });
+    });
+
+    $('docDirectionSelect').addEventListener('change', (e) => {
+      appState.direction = e.target.value;
+      appState.selection = null;
+      startBatchOcrFromIndex(0);
+    });
+
+    $('btnReOcrAll').addEventListener('click', () => {
+      appState.selection = null;
+      startBatchOcrFromIndex(0);
+    });
+
+    // サンプルワークシート（算数・英語・縦書き国語の3ページ）
+    $('btnLoadDemoWorksheet').addEventListener('click', () => {
+      const c1 = document.createElement('canvas');
+      c1.width = 1000;
+      c1.height = 1350;
+      const ctx1 = c1.getContext('2d', { willReadFrequently: true });
+      ctx1.fillStyle = '#ffffff';
+      ctx1.fillRect(0, 0, 1000, 1350);
+      ctx1.strokeStyle = '#94a3b8';
+      ctx1.lineWidth = 3;
+      ctx1.strokeRect(40, 40, 920, 1270);
+
+      ctx1.fillStyle = '#1e293b';
+      ctx1.font = 'bold 34px "BIZ UDPGothic", sans-serif';
+      ctx1.fillText('さんすう・数学 読み上げテストプリント', 80, 110);
+
+      ctx1.font = '26px "BIZ UDPGothic", sans-serif';
+      const p1Lines = [
+        '【もんだい 1】 分数と 計算の しきを なぞって 聞いてみよう！',
+        '1/2 + 3/4 = 5/4',
+        '2 1/3 - 1/3 = 2',
+        '12 × 3 ÷ 4 = 9',
+        '',
+        '【もんだい 2】 中学数学の しき・ルート・図形も 読めます！',
+        '3x + 5 = 20',
+        'x² + 2x + 1 = (x + 1)²',
+        '√16 = 4 , ∠ABC = 90° , △ABC ∽ △DEF'
+      ];
+      p1Lines.forEach((line, i) => {
+        ctx1.fillText(line, 80, 185 + i * 54);
+      });
+
+      ctx1.strokeStyle = '#3b82f6';
+      ctx1.lineWidth = 2;
+      ctx1.strokeRect(80, 720, 840, 220);
+      ctx1.fillStyle = '#64748b';
+      ctx1.font = '22px "BIZ UDPGothic", sans-serif';
+      ctx1.fillText('（上の「計算用紙を横に開く」でひっ算メモも並べて使えます）', 100, 760);
+
+      // 2ページ目：英語教科書サンプル
+      const c2 = document.createElement('canvas');
+      c2.width = 1000;
+      c2.height = 1350;
+      const ctx2 = c2.getContext('2d', { willReadFrequently: true });
+      ctx2.fillStyle = '#ffffff';
+      ctx2.fillRect(0, 0, 1000, 1350);
+      ctx2.strokeStyle = '#94a3b8';
+      ctx2.lineWidth = 3;
+      ctx2.strokeRect(40, 40, 920, 1270);
+
+      ctx2.fillStyle = '#0f172a';
+      ctx2.font = 'bold 34px "BIZ UDPGothic", sans-serif';
+      ctx2.fillText('English Reading & Phonics (英語のれんしゅう)', 80, 110);
+
+      ctx2.font = '26px "BIZ UDPGothic", sans-serif';
+      const p2Lines = [
+        '次の英文を iPad のように 青くなぞって 聞いてみましょう。',
+        '',
+        'Hello! My name is Ken. I live in Nagoya.',
+        'I like reading books and playing soccer with my friends.',
+        'Every morning, I eat an apple and drink milk.',
+        '',
+        '【重要単語】',
+        'library（図書館） / science（理科） / wonderful（すばらしい）'
+      ];
+      p2Lines.forEach((line, i) => {
+        ctx2.fillText(line, 80, 190 + i * 54);
+      });
+
+      // 3ページ目：縦書き（こくご ものがたり）
+      const c3 = document.createElement('canvas');
+      c3.width = 1000;
+      c3.height = 1350;
+      const ctx3 = c3.getContext('2d', { willReadFrequently: true });
+      ctx3.fillStyle = '#ffffff';
+      ctx3.fillRect(0, 0, 1000, 1350);
+      ctx3.strokeStyle = '#94a3b8';
+      ctx3.lineWidth = 3;
+      ctx3.strokeRect(40, 40, 920, 1270);
+
+      const drawVert = (txt, x, y, step) => {
+        for (let i = 0; i < txt.length; i++) {
+          ctx3.fillText(txt[i], x, y + i * step);
+        }
+      };
+      ctx3.fillStyle = '#0f172a';
+      ctx3.font = 'bold 34px "BIZ UDPGothic", sans-serif';
+      drawVert('こくごの ものがたり', 860, 110, 44);
+
+      ctx3.font = '28px "BIZ UDPGothic", sans-serif';
+      drawVert('むかしむかし、あるところに', 770, 110, 42);
+      drawVert('やさしい きつねが すんでいました。', 705, 110, 42);
+      drawVert('もりで まよった こりすを みつけると、', 640, 110, 42);
+      drawVert('あたたかい おうちまで おくってあげました。', 575, 110, 42);
+      drawVert('青いなぞり選択の 両端にある 丸いハンドルを', 470, 110, 42);
+      drawVert('動かすと、読む範囲を 自由に 調整できます。', 405, 110, 42);
+
+      appState.pages = [
+        { id: generateId(), baseCanvas: c1, inkStrokes: [], width: 1000, height: 1350, ocrWords: [], ocrDone: false, pinned: false, annotations: [] },
+        { id: generateId(), baseCanvas: c2, inkStrokes: [], width: 1000, height: 1350, ocrWords: [], ocrDone: false, pinned: false, annotations: [] },
+        { id: generateId(), baseCanvas: c3, inkStrokes: [], width: 1000, height: 1350, ocrWords: [], ocrDone: false, pinned: false, annotations: [] }
+      ];
+      stopSpeech();
+      appState.currentPageIndex = 0;
+      appState.pinnedPageIndex = null;
+      appState.isSplitPinOpen = false;
+      appState.selection = null;
+      appState.speechHistory = [];
+      renderQueueAndHistoryUI();
+      appState.direction = 'horizontal';
+      $('docDirectionSelect').value = 'horizontal';
+
+      activateWorkspaceUI();
+      renderAllViews();
+      startBatchOcrFromIndex(0);
+    });
+
+    /**
+     * =========================================================================
+     * 2. 全ページ一括高速OCRエンジン（日英バイリンガル対応＆縦横自動判定）
+     * =========================================================================
+     */
+    function updateOcrStatus(text, isBusy = false) {
+      $('ocrStatusText').textContent = text;
+      const badge = $('ocrStatusBadge');
+      if (isBusy) {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/30 border border-amber-400/60 text-amber-200 font-bold';
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-600/30 border border-emerald-400/50 text-emerald-200 font-bold';
+      }
+    }
+
+    function createPreprocessedCanvas(srcCanvas) {
+      // 性能パネル設定に応じた最適解像度で縮小＆高速2値化・余白自動クロップ
+      const maxOcrDim = (appState.perfConfig && appState.perfConfig.maxOcrDim) || 920;
+      const scale = Math.min(1, maxOcrDim / Math.max(srcCanvas.width, srcCanvas.height));
+      const tmp = document.createElement('canvas');
+      tmp.width = Math.round(srcCanvas.width * scale);
+      tmp.height = Math.round(srcCanvas.height * scale);
+      const tctx = tmp.getContext('2d', { willReadFrequently: true });
+      tctx.drawImage(srcCanvas, 0, 0, tmp.width, tmp.height);
+
+      const imgData = tctx.getImageData(0, 0, tmp.width, tmp.height);
+      const d = imgData.data;
+      const w = tmp.width;
+      const h = tmp.height;
+      let minX = w, minY = h, maxX = 0, maxY = 0;
+
+      // 高速輝度サンプルから二値化しきい値を自動算出（暗い写真や影付きプリントにも強い）
+      let lumSum = 0;
+      let sampleCount = 0;
+      for (let i = 0; i < d.length; i += 64) {
+        lumSum += (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
+        sampleCount++;
+      }
+      const avgLum = sampleCount > 0 ? lumSum / sampleCount : 200;
+      const threshold = Math.max(95, Math.min(185, avgLum * 0.78));
+
+      for (let y = 0; y < h; y++) {
+        const rowOffset = y * w * 4;
+        for (let x = 0; x < w; x++) {
+          const i = rowOffset + x * 4;
+          const gray = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
+          const bin = gray < threshold ? 0 : 255;
+          d[i] = d[i + 1] = d[i + 2] = bin;
+          if (bin === 0) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+      tctx.putImageData(imgData, 0, 0);
+
+      // 文字領域が見つかった場合は余白を切り抜いた最小キャンバスだけを渡してOCR時間を大幅短縮
+      if (maxX > minX && maxY > minY) {
+        const pad = 12;
+        const cx = Math.max(0, minX - pad);
+        const cy = Math.max(0, minY - pad);
+        const cw = Math.min(w - cx, (maxX - minX) + pad * 2);
+        const ch = Math.min(h - cy, (maxY - minY) + pad * 2);
+        const cropped = document.createElement('canvas');
+        cropped.width = cw;
+        cropped.height = ch;
+        cropped.getContext('2d').drawImage(tmp, cx, cy, cw, ch, 0, 0, cw, ch);
+        cropped._ocrScale = scale;
+        cropped._cropOffsetX = cx;
+        cropped._cropOffsetY = cy;
+        return cropped;
+      }
+
+      tmp._ocrScale = scale;
+      tmp._cropOffsetX = 0;
+      tmp._cropOffsetY = 0;
+      return tmp;
+    }
+
+    async function detectWritingDirectionAuto(pageObj) {
+      if (!pageObj) return 'horizontal';
+      // 1. PDF埋め込みテキストがすでにある場合は座標分布から0.001秒で縦横判定
+      if (pageObj.isEmbeddedPdfText && pageObj.ocrWords && pageObj.ocrWords.length > 2) {
+        let horizPairs = 0;
+        let vertPairs = 0;
+        for (let i = 1; i < pageObj.ocrWords.length; i++) {
+          const a = pageObj.ocrWords[i - 1].bbox;
+          const b = pageObj.ocrWords[i].bbox;
+          const dx = Math.abs(b.x0 - a.x0);
+          const dy = Math.abs(b.y0 - a.y0);
+          if (dx > dy) horizPairs++;
+          else if (dy > dx) vertPairs++;
+        }
+        return vertPairs > horizPairs * 1.15 ? 'vertical' : 'horizontal';
+      }
+
+      // 2. 画像ページも重い2重OCRを回さず、白黒プロジェクション（行間・列間の空白バンド数）で瞬時判定（約5ms）
+      try {
+        const pre = createPreprocessedCanvas(pageObj.baseCanvas);
+        const w = pre.width;
+        const h = pre.height;
+        const data = pre.getContext('2d').getImageData(0, 0, w, h).data;
+        const rowInk = new Uint32Array(h);
+        const colInk = new Uint32Array(w);
+        for (let y = 0; y < h; y += 2) {
+          const rowOff = y * w * 4;
+          for (let x = 0; x < w; x += 2) {
+            if (data[rowOff + x * 4] === 0) {
+              rowInk[y]++;
+              colInk[x]++;
+            }
+          }
+        }
+        const countBlankRuns = (arr, limit) => {
+          let runs = 0;
+          let inBlank = false;
+          let blankLen = 0;
+          for (let i = 0; i < limit; i += 2) {
+            if (arr[i] <= 1) {
+              blankLen += 2;
+              if (!inBlank && blankLen >= 6) {
+                runs++;
+                inBlank = true;
+              }
+            } else {
+              inBlank = false;
+              blankLen = 0;
+            }
+          }
+          return runs;
+        };
+        const horizRowGaps = countBlankRuns(rowInk, h);
+        const vertColGaps = countBlankRuns(colInk, w);
+        return vertColGaps > horizRowGaps * 1.25 ? 'vertical' : 'horizontal';
+      } catch (e) {
+        return 'horizontal';
+      }
+    }
+
+    async function getOrCreateOcrWorkerPool(langPack, desiredCount) {
+      const pool = appState.cachedWorkerPool;
+      if (pool.lang !== langPack) {
+        for (const w of pool.workers) {
+          try { await w.terminate(); } catch (_) {}
+        }
+        pool.lang = langPack;
+        pool.workers = [];
+      }
+      while (pool.workers.length < desiredCount) {
+        const w = await Tesseract.createWorker(langPack);
+        await w.setParameters({
+          tessedit_pageseg_mode: langPack.includes('vert') ? '5' : '6',
+          tessjs_create_hocr: '0',
+          tessjs_create_tsv: '0',
+          tessjs_create_box: '0',
+          tessjs_create_unlv: '0',
+          tessjs_create_osd: '0'
+        });
+        pool.workers.push(w);
+      }
+      return pool.workers.slice(0, desiredCount);
+    }
+
+    async function startBatchOcrFromIndex(startIndex = 0, forceReOcr = false) {
+      appState.ocrQueueId++;
+      const currentQueue = appState.ocrQueueId;
+
+      const totalPages = appState.pages.length;
+      if (totalPages === 0) return;
+
+      // PDF埋め込みテキストがあるページは再OCR不要で即完了扱い（強制再解析時を除く）
+      const pagesNeedingOcr = [];
+      for (let i = startIndex; i < totalPages; i++) {
+        const p = appState.pages[i];
+        if (!forceReOcr && p.isEmbeddedPdfText && p.ocrDone && p.ocrWords.length > 0) {
+          continue;
+        }
+        p.ocrDone = false;
+        p.ocrWords = [];
+        pagesNeedingOcr.push(i);
+      }
+      renderAllViews();
+
+      if (pagesNeedingOcr.length === 0) {
+        updateOcrStatus(`全${totalPages}ページ高速解析完了（瞬時抽出）`, false);
+        return;
+      }
+
+      const langPack = appState.direction === 'vertical' ? 'jpn_vert+eng' : 'jpn+eng';
+      const alreadyDoneCount = (totalPages - startIndex) - pagesNeedingOcr.length;
+      updateOcrStatus(`超高速OCR解析中... (${alreadyDoneCount}/${totalPages - startIndex})`, true);
+
+      try {
+        // 性能パネル設定の並列ワーカー数を使用
+        const maxPool = (appState.perfConfig && appState.perfConfig.workerCount) || 2;
+        const workerCount = Math.min(maxPool, Math.max(1, pagesNeedingOcr.length));
+        const workers = await getOrCreateOcrWorkerPool(langPack, workerCount);
+        if (currentQueue !== appState.ocrQueueId) return;
+
+        // 現在表示中のページとピン止めページを最優先キューへ
+        const priorityIndices = [];
+        if (pagesNeedingOcr.includes(appState.currentPageIndex)) priorityIndices.push(appState.currentPageIndex);
+        if (appState.pinnedPageIndex !== null && pagesNeedingOcr.includes(appState.pinnedPageIndex) && !priorityIndices.includes(appState.pinnedPageIndex)) {
+          priorityIndices.push(appState.pinnedPageIndex);
+        }
+        for (const idx of pagesNeedingOcr) {
+          if (!priorityIndices.includes(idx)) priorityIndices.push(idx);
+        }
+
+        let completedCount = alreadyDoneCount;
+        const targetTotal = totalPages - startIndex;
+        const queue = [...priorityIndices];
+
+        const runWorkerLoop = async (worker) => {
+          while (queue.length > 0 && currentQueue === appState.ocrQueueId) {
+            const pageIdx = queue.shift();
+            if (pageIdx === undefined) break;
+            const pageObj = appState.pages[pageIdx];
+            if (!pageObj) continue;
+
+            const preCanvas = createPreprocessedCanvas(pageObj.baseCanvas);
+            const invScale = 1 / (preCanvas._ocrScale || 1);
+            const offX = preCanvas._cropOffsetX || 0;
+            const offY = preCanvas._cropOffsetY || 0;
+
+            const result = await worker.recognize(preCanvas, {}, { text: false, blocks: true, hocr: false, tsv: false });
+            if (currentQueue !== appState.ocrQueueId) break;
+
+            const words = (result.data.words || [])
+              .map(w => ({
+                text: (w.text || '').trim(),
+                confidence: w.confidence || 0,
+                bbox: {
+                  x0: Math.round((w.bbox.x0 + offX) * invScale),
+                  y0: Math.round((w.bbox.y0 + offY) * invScale),
+                  x1: Math.round((w.bbox.x1 + offX) * invScale),
+                  y1: Math.round((w.bbox.y1 + offY) * invScale)
+                }
+              }))
+              .filter(w => w.text.length > 0 && w.confidence > 25);
+
+            pageObj.ocrWords = words;
+            pageObj.ocrDone = true;
+            completedCount++;
+            updateOcrStatus(`超高速OCR解析中... (${completedCount}/${targetTotal}ページ)`, true);
+
+            if (pageIdx === appState.currentPageIndex || pageIdx === appState.pinnedPageIndex) {
+              renderAllViews();
+            }
+            renderSidebarThumbnails();
+          }
+        };
+
+        await Promise.all(workers.map(w => runWorkerLoop(w)));
+
+        if (currentQueue === appState.ocrQueueId) {
+          updateOcrStatus(`全${totalPages}ページ高速解析完了`, false);
+        }
+      } catch (err) {
+        console.error(err);
+        if (currentQueue === appState.ocrQueueId) {
+          updateOcrStatus('OCR解析完了（一部制限あり）', false);
+        }
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 3. ページナビゲーション・サムネイル・ピン止め分割＆独立ズーム
+     * =========================================================================
+     */
+    function renderAllViews() {
+      updateSidebarVisibility();
+      renderSidebarThumbnails();
+      renderPane('primary', appState.currentPageIndex);
+      if (appState.isSplitPinOpen && appState.pinnedPageIndex !== null && appState.pages[appState.pinnedPageIndex]) {
+        $('splitResizer').classList.remove('hidden');
+        $('splitResizer').classList.add('flex');
+        $('pinnedPane').classList.remove('hidden');
+        $('pinnedPane').classList.add('flex');
+        $('pinnedPane').style.flex = `0 0 ${appState.pinnedPanePercent}%`;
+        renderPane('pinned', appState.pinnedPageIndex);
+      } else {
+        $('splitResizer').classList.add('hidden');
+        $('splitResizer').classList.remove('flex');
+        $('pinnedPane').classList.add('hidden');
+        $('pinnedPane').classList.remove('flex');
+      }
+      updateHeaderControlsState();
+    }
+
+    // ピン止め画面の横幅ドラッグリサイズ＆ワンタップ比率変更
+    (function setupSplitResizer() {
+      const resizer = $('splitResizer');
+      const container = $('canvasSplitContainer');
+      if (!resizer || !container) return;
+      let isResizing = false;
+
+      resizer.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        isResizing = true;
+        document.body.style.cursor = 'col-resize';
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!isResizing) return;
+        const rect = container.getBoundingClientRect();
+        const rightWidth = rect.right - e.clientX;
+        const pct = Math.min(80, Math.max(20, (rightWidth / rect.width) * 100));
+        appState.pinnedPanePercent = Math.round(pct * 10) / 10;
+        $('pinnedPane').style.flex = `0 0 ${appState.pinnedPanePercent}%`;
+      });
+
+      window.addEventListener('pointerup', () => {
+        if (!isResizing) return;
+        isResizing = false;
+        document.body.style.cursor = '';
+      });
+
+      document.querySelectorAll('.pin-ratio-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          appState.pinnedPanePercent = parseInt(btn.dataset.pinRatio, 10) || 46;
+          $('pinnedPane').style.flex = `0 0 ${appState.pinnedPanePercent}%`;
+        });
+      });
+    })();
+
+    function renderSidebarThumbnails() {
+      const list = $('thumbnailList');
+      if (!list) return;
+      list.innerHTML = '';
+      $('pageCountBadge').textContent = `${appState.pages.length}枚`;
+
+      appState.pages.forEach((page, idx) => {
+        const isCurrent = idx === appState.currentPageIndex;
+        const isPinned = idx === appState.pinnedPageIndex;
+
+        const card = document.createElement('div');
+        card.className = `cursor-pointer rounded-xl p-2 border-2 transition flex flex-col items-center gap-1.5 ${
+          isCurrent ? 'border-blue-600 bg-blue-50/60 shadow-sm' : 'border-slate-200 hover:border-slate-300 bg-white'
+        }`;
+
+        const thumbCanvas = document.createElement('canvas');
+        const tw = 110;
+        const th = Math.round(tw * (page.height / page.width));
+        thumbCanvas.width = tw;
+        thumbCanvas.height = th;
+        thumbCanvas.className = 'rounded shadow-sm bg-white pointer-events-none';
+        thumbCanvas.getContext('2d').drawImage(page.baseCanvas, 0, 0);
+
+        const footer = document.createElement('div');
+        footer.className = 'w-full flex items-center justify-between text-xs font-bold px-0.5';
+        footer.innerHTML = `
+          <span class="text-slate-700">
+            ${idx + 1}P ${page.ocrDone ? '✓' : '⏳'}
+          </span>
+          <button type="button" class="pin-thumb-btn text-xs px-1.5 py-0.5 rounded-md font-bold ${
+            isPinned ? 'bg-amber-400 text-amber-950' : 'bg-slate-100 hover:bg-amber-100 text-slate-600'
+          }" title="このページをピン止め表示">📌</button>
+        `;
+
+        card.appendChild(thumbCanvas);
+        card.appendChild(footer);
+
+        card.addEventListener('click', (e) => {
+          if (e.target.closest('.pin-thumb-btn')) {
+            e.stopPropagation();
+            togglePinForPage(idx);
+            return;
+          }
+          appState.currentPageIndex = idx;
+          appState.selection = null;
+          renderAllViews();
+        });
+
+        list.appendChild(card);
+      });
+    }
+
+    // ヘッダーコントロールの状態更新関数
+    function updateHeaderControlsState() {
+      const total = appState.pages.length;
+      if (total === 0) return;
+      $('primaryPageTitle').textContent = `${appState.currentPageIndex + 1} / ${total} ページ`;
+      $('zoomLabel', `${Math.round(appState.primaryZoom * 100)}%`);
+      if ($('zoomLabel')) $('zoomLabel').textContent = `${Math.round(appState.primaryZoom * 100)}%`;
+      if ($('pinnedZoomLabel')) $('pinnedZoomLabel').textContent = `${Math.round(appState.pinnedZoom * 100)}%`;
+
+      if (appState.pinnedPageIndex !== null && appState.pages[appState.pinnedPageIndex]) {
+        $('pinnedPageTitle').textContent = `📌 ピン止め：${appState.pinnedPageIndex + 1}ページ`;
+        const pinBtnLabel = $('btnPinLabel');
+        if (pinBtnLabel) pinBtnLabel.textContent = 'ピン止め中';
+      } else {
+        const pinBtnLabel = $('btnPinLabel');
+        if (pinBtnLabel) pinBtnLabel.textContent = 'ピン止め';
+      }
+    }
+
+    function togglePinForPage(pageIdx) {
+      if (appState.isSplitPinOpen && appState.pinnedPageIndex === pageIdx) {
+        appState.isSplitPinOpen = false;
+        appState.pinnedPageIndex = null;
+      } else {
+        appState.pinnedPageIndex = pageIdx;
+        appState.isSplitPinOpen = true;
+        showToast(`${pageIdx + 1}ページをピン止めしました（横に並べて操作できます）`);
+      }
+      renderAllViews();
+    }
+
+    $('btnPrevPage').addEventListener('click', () => {
+      if (appState.currentPageIndex > 0) {
+        appState.currentPageIndex--;
+        appState.selection = null;
+        renderAllViews();
+      }
+    });
+
+    $('btnNextPage').addEventListener('click', () => {
+      if (appState.currentPageIndex < appState.pages.length - 1) {
+        appState.currentPageIndex++;
+        appState.selection = null;
+        renderAllViews();
+      }
+    });
+
+    $('btnTogglePinPrimary').addEventListener('click', () => {
+      togglePinForPage(appState.currentPageIndex);
+    });
+
+    $('btnClosePinnedPane').addEventListener('click', () => {
+      appState.isSplitPinOpen = false;
+      appState.pinnedPageIndex = null;
+      renderAllViews();
+    });
+
+    // メイン画面独立ズーム
+    $('btnZoomIn').addEventListener('click', () => {
+      appState.primaryZoom = Math.min(2.2, +(appState.primaryZoom + 0.12).toFixed(2));
+      renderAllViews();
+    });
+    $('btnZoomOut').addEventListener('click', () => {
+      appState.primaryZoom = Math.max(0.35, +(appState.primaryZoom - 0.12).toFixed(2));
+      renderAllViews();
+    });
+
+    // ピン止め画面独立ズーム
+    $('btnPinnedZoomIn').addEventListener('click', () => {
+      appState.pinnedZoom = Math.min(2.2, +(appState.pinnedZoom + 0.12).toFixed(2));
+      renderAllViews();
+    });
+    $('btnPinnedZoomOut').addEventListener('click', () => {
+      appState.pinnedZoom = Math.max(0.35, +(appState.pinnedZoom - 0.12).toFixed(2));
+      renderAllViews();
+    });
+
+    /**
+     * =========================================================================
+     * 4. ステージ描画（下地・手書きインク・OCRハイライト・注釈・iPad風選択UI）
+     * =========================================================================
+     */
+    function renderPane(paneType, pageIdx) {
+      const pageObj = appState.pages[pageIdx];
+      if (!pageObj) return;
+
+      const stage = $(`${paneType}Stage`);
+      const baseCanvas = $(`${paneType}BaseCanvas`);
+      const inkCanvas = $(`${paneType}InkCanvas`);
+      const overlayCanvas = $(`${paneType}OverlayCanvas`);
+      const tintLayer = $(`${paneType}TintLayer`);
+
+      const paneZoom = paneType === 'pinned' ? appState.pinnedZoom : appState.primaryZoom;
+      const displayW = Math.round(pageObj.width * paneZoom);
+      const displayH = Math.round(pageObj.height * paneZoom);
+
+      stage.style.width = `${displayW}px`;
+      stage.style.height = `${displayH}px`;
+
+      baseCanvas.width = pageObj.width;
+      baseCanvas.height = pageObj.height;
+      baseCanvas.style.width = `${displayW}px`;
+      baseCanvas.style.height = `${displayH}px`;
+      baseCanvas.getContext('2d').drawImage(pageObj.baseCanvas, 0, 0);
+
+      if (inkCanvas) {
+        inkCanvas.width = pageObj.width;
+        inkCanvas.height = pageObj.height;
+        inkCanvas.style.width = `${displayW}px`;
+        inkCanvas.style.height = `${displayH}px`;
+        redrawInkStrokesForPane(paneType, pageIdx);
+      }
+
+      overlayCanvas.width = pageObj.width;
+      overlayCanvas.height = pageObj.height;
+      overlayCanvas.style.width = `${displayW}px`;
+      overlayCanvas.style.height = `${displayH}px`;
+
+      tintLayer.style.backgroundColor = appState.tintColor === 'none' ? 'transparent' : appState.tintColor;
+
+      drawOcrWordGuidesForPane(paneType, pageIdx);
+      renderAnnotationsForPane(paneType, pageIdx);
+      renderSelectionHandlesAndPopover(paneType);
+    }
+
+    function getOrderedWordsForPage(pageObj) {
+      if (!pageObj || !pageObj.ocrWords || pageObj.ocrWords.length === 0) return [];
+      const words = [...pageObj.ocrWords];
+      if (appState.direction === 'vertical') {
+        // 縦書き：右から左の列順、同じ列内は上から下
+        words.sort((a, b) => {
+          const cxA = (a.bbox.x0 + a.bbox.x1) / 2;
+          const cxB = (b.bbox.x0 + b.bbox.x1) / 2;
+          const colTolerance = Math.max(a.bbox.x1 - a.bbox.x0, b.bbox.x1 - b.bbox.x0) * 0.65;
+          if (Math.abs(cxA - cxB) > colTolerance) {
+            return cxB - cxA;
+          }
+          return a.bbox.y0 - b.bbox.y0;
+        });
+      } else {
+        // 横書き：上から下の行順、同じ行内は左から右
+        words.sort((a, b) => {
+          const cyA = (a.bbox.y0 + a.bbox.y1) / 2;
+          const cyB = (b.bbox.y0 + b.bbox.y1) / 2;
+          const rowTolerance = Math.max(a.bbox.y1 - a.bbox.y0, b.bbox.y1 - b.bbox.y0) * 0.65;
+          if (Math.abs(cyA - cyB) > rowTolerance) {
+            return cyA - cyB;
+          }
+          return a.bbox.x0 - b.bbox.x0;
+        });
+      }
+      return words;
+    }
+
+    // 段落・行ごとの最大文字サイズに揃えた統一感のある青色ハイライト＆黄色カラオケ追従描画
+    function drawOcrWordGuidesForPane(paneType, pageIdx) {
+      const overlayCanvas = $(`${paneType}OverlayCanvas`);
+      const pageObj = appState.pages[pageIdx];
+      if (!overlayCanvas || !pageObj) return;
+
+      const ctx = overlayCanvas.getContext('2d');
+      ctx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+
+      // 1. iPad風青色選択範囲（行・段落の最大サイズに合わせて統一された帯状ハイライト）
+      const sel = appState.selection;
+      if (sel && sel.pageIdx === pageIdx && sel.orderedWords && sel.orderedWords.length > 0) {
+        const sIdx = Math.min(sel.startIdx, sel.endIdx);
+        const eIdx = Math.max(sel.startIdx, sel.endIdx);
+        const selectedSlice = sel.orderedWords.slice(sIdx, eIdx + 1);
+
+        // 選択範囲全体の最大文字高さ（横書き）または幅（縦書き）を取得して統一
+        let maxLineThickness = 24;
+        selectedSlice.forEach(w => {
+          const thickness = appState.direction === 'vertical'
+            ? (w.bbox.x1 - w.bbox.x0)
+            : (w.bbox.y1 - w.bbox.y0);
+          if (thickness > maxLineThickness) maxLineThickness = thickness;
+        });
+
+        // 同じ行・列ごとにグループ化して1本の滑らかな帯として描画
+        const drawSelectionHighlight = (selItem, fillStyle) => {
+          const sIdx = Math.min(selItem.startIdx, selItem.endIdx);
+          const eIdx = Math.max(selItem.startIdx, selItem.endIdx);
+          const selectedSlice = selItem.orderedWords.slice(sIdx, eIdx + 1);
+          if (selectedSlice.length === 0) return;
+
+          let maxLineThickness = 24;
+          selectedSlice.forEach(w => {
+            const thickness = appState.direction === 'vertical'
+              ? (w.bbox.x1 - w.bbox.x0)
+              : (w.bbox.y1 - w.bbox.y0);
+            if (thickness > maxLineThickness) maxLineThickness = thickness;
+          });
+
+          const lineGroups = [];
+          selectedSlice.forEach(w => {
+            const lastGroup = lineGroups[lineGroups.length - 1];
+            if (!lastGroup) {
+              lineGroups.push([w]);
+              return;
+            }
+            const prev = lastGroup[lastGroup.length - 1];
+            if (appState.direction === 'vertical') {
+              const cxPrev = (prev.bbox.x0 + prev.bbox.x1) / 2;
+              const cxCurr = (w.bbox.x0 + w.bbox.x1) / 2;
+              if (Math.abs(cxPrev - cxCurr) < maxLineThickness * 0.75) {
+                lastGroup.push(w);
+              } else {
+                lineGroups.push([w]);
+              }
+            } else {
+              const cyPrev = (prev.bbox.y0 + prev.bbox.y1) / 2;
+              const cyCurr = (w.bbox.y0 + w.bbox.y1) / 2;
+              if (Math.abs(cyPrev - cyCurr) < maxLineThickness * 0.75) {
+                lastGroup.push(w);
+              } else {
+                lineGroups.push([w]);
+              }
+            }
+          });
+
+          ctx.save();
+          ctx.fillStyle = fillStyle;
+          lineGroups.forEach(group => {
+            if (appState.direction === 'vertical') {
+              let sumCx = 0;
+              let minY = Infinity;
+              let maxY = -Infinity;
+              group.forEach(w => {
+                sumCx += (w.bbox.x0 + w.bbox.x1) / 2;
+                minY = Math.min(minY, w.bbox.y0);
+                maxY = Math.max(maxY, w.bbox.y1);
+              });
+              const avgCx = sumCx / group.length;
+              const halfW = (maxLineThickness + 8) / 2;
+              ctx.beginPath();
+              ctx.roundRect(avgCx - halfW, minY - 3, halfW * 2, (maxY - minY) + 6, 6);
+              ctx.fill();
+            } else {
+              let sumCy = 0;
+              let minX = Infinity;
+              let maxX = -Infinity;
+              group.forEach(w => {
+                sumCy += (w.bbox.y0 + w.bbox.y1) / 2;
+                minX = Math.min(minX, w.bbox.x0);
+                maxX = Math.max(maxX, w.bbox.x1);
+              });
+              const avgCy = sumCy / group.length;
+              const halfH = (maxLineThickness + 8) / 2;
+              ctx.beginPath();
+              ctx.roundRect(minX - 3, avgCy - halfH, (maxX - minX) + 6, halfH * 2, 6);
+              ctx.fill();
+            }
+          });
+          ctx.restore();
+        };
+
+        // 予約待機中の選択範囲（2番目・3番目…）を薄めの水色で表示
+        (appState.queuedSelections || []).forEach(qSel => {
+          if (qSel.pageIdx === pageIdx && qSel.orderedWords) {
+            drawSelectionHighlight(qSel, 'rgba(14, 165, 233, 0.18)');
+          }
+        });
+
+        // 再生中は読み上げている範囲全体を黄色、通常の選択時は青で表示
+        const activeSelection = appState.activeSpeechSelection;
+        const isSpeakingThisSelection = activeSelection
+          && activeSelection.pageIdx === pageIdx
+          && activeSelection.startIdx === Math.min(sel.startIdx, sel.endIdx)
+          && activeSelection.endIdx === Math.max(sel.startIdx, sel.endIdx);
+        if (activeSelection && activeSelection.pageIdx === pageIdx) {
+          drawSelectionHighlight(activeSelection, 'rgba(250, 204, 21, 0.30)');
+        }
+        if (!isSpeakingThisSelection) {
+          drawSelectionHighlight(sel, 'rgba(0, 122, 255, 0.28)');
+        }
+      }
+
+      // 2. 現在読み上げ中の黄色カラオケハイライト
+      const active = appState.activeSpokenWord;
+      if (active && active.pageIdx === pageIdx && active.bbox) {
+        const b = active.bbox;
+        ctx.save();
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.58)';
+        ctx.strokeStyle = '#d97706';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(b.x0 - 4, b.y0 - 4, (b.x1 - b.x0) + 8, (b.y1 - b.y0) + 8, 6);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 5. iPad風選択ハンドル＆フローティングメニュー（「。まで」「段落」含む）
+     * =========================================================================
+     */
+    function renderSelectionHandlesAndPopover(paneType) {
+      const uiLayer = $(`${paneType}SelectionUILayer`);
+      if (!uiLayer) return;
+      uiLayer.innerHTML = '';
+
+      const sel = appState.selection;
+      const pageIdx = paneType === 'pinned' ? appState.pinnedPageIndex : appState.currentPageIndex;
+      if (!sel || sel.pageIdx !== pageIdx || !sel.orderedWords || sel.orderedWords.length === 0) return;
+
+      const paneZoom = paneType === 'pinned' ? appState.pinnedZoom : appState.primaryZoom;
+      const sIdx = Math.min(sel.startIdx, sel.endIdx);
+      const eIdx = Math.max(sel.startIdx, sel.endIdx);
+      const firstWord = sel.orderedWords[sIdx];
+      const lastWord = sel.orderedWords[eIdx];
+      if (!firstWord || !lastWord) return;
+
+      // 開始・終了ドラッグハンドル（青い丸＋縦棒）
+      const createHandle = (word, isStart) => {
+        const handle = document.createElement('div');
+        handle.className = 'pointer-events-auto cursor-grab active:cursor-grabbing flex flex-col items-center';
+        handle.style.position = 'absolute';
+        const x = (isStart ? word.bbox.x0 : word.bbox.x1) * paneZoom;
+        const yTop = word.bbox.y0 * paneZoom;
+        const h = Math.max(18, (word.bbox.y1 - word.bbox.y0) * paneZoom);
+
+        handle.style.left = `${x - 10}px`;
+        handle.style.top = `${isStart ? yTop - 14 : yTop}px`;
+        handle.style.width = '20px';
+        handle.style.height = `${h + 14}px`;
+
+        if (isStart) {
+          handle.innerHTML = `
+            <div class="w-3.5 h-3.5 rounded-full bg-blue-600 border-2 border-white shadow-md"></div>
+            <div class="w-0.5 flex-1 bg-blue-600"></div>
+          `;
+        } else {
+          handle.innerHTML = `
+            <div class="w-0.5 flex-1 bg-blue-600"></div>
+            <div class="w-3.5 h-3.5 rounded-full bg-blue-600 border-2 border-white shadow-md"></div>
+          `;
+        }
+
+        handle.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+          e.preventDefault();
+          const stage = $(`${paneType}Stage`);
+          const onDragHandle = (ev) => {
+            const rect = stage.getBoundingClientRect();
+            const cx = (ev.clientX - rect.left) / paneZoom;
+            const cy = (ev.clientY - rect.top) / paneZoom;
+            const nearest = findNearestWordIndex(sel.orderedWords, cx, cy);
+            if (nearest !== -1) {
+              if (isStart) {
+                sel.startIdx = Math.min(nearest, sel.endIdx);
+              } else {
+                sel.endIdx = Math.max(nearest, sel.startIdx);
+              }
+              updateSelectionTextAndRedraw();
+            }
+          };
+          const onEndDrag = () => {
+            window.removeEventListener('pointermove', onDragHandle);
+            window.removeEventListener('pointerup', onEndDrag);
+            if ($('chkAutoSpeakOnSelect').checked) {
+              speakCurrentSelection();
+            }
+          };
+          window.addEventListener('pointermove', onDragHandle);
+          window.addEventListener('pointerup', onEndDrag);
+        });
+
+        return handle;
+      };
+
+      uiLayer.appendChild(createHandle(firstWord, true));
+      uiLayer.appendChild(createHandle(lastWord, false));
+
+      // iPad風フローティング操作バー
+      const popover = document.createElement('div');
+      popover.className = 'ipad-popover pointer-events-auto absolute bg-slate-900/95 text-white rounded-2xl shadow-2xl border border-slate-700 px-2 py-1.5 flex items-center gap-1 text-xs font-bold whitespace-nowrap z-40';
+
+      const midX = ((firstWord.bbox.x0 + lastWord.bbox.x1) / 2) * paneZoom;
+      const topY = Math.min(firstWord.bbox.y0, lastWord.bbox.y1) * paneZoom;
+      const popTop = topY > 56 ? topY - 48 : (Math.max(firstWord.bbox.y1, lastWord.bbox.y1) * paneZoom) + 12;
+      popover.style.left = `${Math.max(8, midX - 150)}px`;
+      popover.style.top = `${popTop}px`;
+
+      popover.innerHTML = `
+        <button type="button" data-act="speak" class="px-2 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white">▶ 読む</button>
+        <button type="button" data-act="slow" class="px-2 py-1 rounded-lg hover:bg-slate-700">🐢 ゆっくり</button>
+        <button type="button" data-act="sentence" class="px-2 py-1 rounded-lg hover:bg-slate-700 text-amber-300" title="句点「。」やピリオドまで拡張">。まで</button>
+        <button type="button" data-act="paragraph" class="px-2 py-1 rounded-lg hover:bg-slate-700 text-emerald-300" title="段落全体を選択">段落</button>
+        <button type="button" data-act="copy" class="px-2 py-1 rounded-lg hover:bg-slate-700">コピー</button>
+        <button type="button" data-act="clear" class="px-1.5 py-1 rounded-lg hover:bg-slate-700 text-slate-400">✕</button>
+      `;
+
+      popover.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        const act = btn.dataset.act;
+        if (act === 'speak') {
+          speakCurrentSelection();
+        } else if (act === 'slow') {
+          speakCurrentSelection(0.7);
+        } else if (act === 'sentence') {
+          expandSelectionToSentenceEnd();
+        } else if (act === 'paragraph') {
+          expandSelectionToParagraph();
+        } else if (act === 'copy') {
+          const txt = getSelectedWordsText();
+          const ta = document.createElement('textarea');
+          ta.value = txt;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          showToast('選択テキストをコピーしました');
+        } else if (act === 'clear') {
+          appState.selection = null;
+          renderAllViews();
+        }
+      });
+
+      uiLayer.appendChild(popover);
+    }
+
+    function findNearestWordIndex(words, x, y) {
+      let bestIdx = -1;
+      let bestDist = Infinity;
+      words.forEach((w, idx) => {
+        const cx = (w.bbox.x0 + w.bbox.x1) / 2;
+        const cy = (w.bbox.y0 + w.bbox.y1) / 2;
+        const inside = x >= w.bbox.x0 - 8 && x <= w.bbox.x1 + 8 && y >= w.bbox.y0 - 8 && y <= w.bbox.y1 + 8;
+        const dist = inside ? 0 : Math.hypot(cx - x, cy - y);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestIdx = idx;
+        }
+      });
+      return bestDist < 180 ? bestIdx : -1;
+    }
+
+    // 範囲選択は文字枠から始める。空白を最近傍の文字へ誤対応させない。
+    function findWordAtPosition(words, x, y, padding = 2) {
+      if (!words || words.length === 0) return -1;
+      return words.findIndex(({ bbox }) =>
+        x >= bbox.x0 - padding && x <= bbox.x1 + padding
+        && y >= bbox.y0 - padding && y <= bbox.y1 + padding
+      );
+    }
+
+    // 「。まで」拡張選択
+    function expandSelectionToSentenceEnd() {
+      const sel = appState.selection;
+      if (!sel || !sel.orderedWords) return;
+      const words = sel.orderedWords;
+      let start = Math.min(sel.startIdx, sel.endIdx);
+      let end = Math.max(sel.startIdx, sel.endIdx);
+
+      // 文頭へ戻る
+      while (start > 0 && !/[。．！？!?\.]$/.test(words[start - 1].text)) {
+        start--;
+      }
+      // 句点・ピリオド・！・？まで進む
+      while (end < words.length - 1 && !/[。．！？!?\.]$/.test(words[end].text)) {
+        end++;
+      }
+
+      sel.startIdx = start;
+      sel.endIdx = end;
+      updateSelectionTextAndRedraw();
+      if ($('chkAutoSpeakOnSelect').checked) {
+        speakCurrentSelection();
+      } else {
+        showToast('1文を選択しました（「▶ 読む」で読み上げます）');
+      }
+    }
+
+    // 「段落」拡張選択
+    function expandSelectionToParagraph() {
+      const sel = appState.selection;
+      if (!sel || !sel.orderedWords) return;
+      const words = sel.orderedWords;
+      let start = Math.min(sel.startIdx, sel.endIdx);
+      let end = Math.max(sel.startIdx, sel.endIdx);
+
+      const isLargeGap = (wPrev, wNext) => {
+        if (appState.direction === 'vertical') {
+          const colW = Math.max(wPrev.bbox.x1 - wPrev.bbox.x0, wNext.bbox.x1 - wNext.bbox.x0);
+          return Math.abs(wPrev.bbox.x0 - wNext.bbox.x0) > colW * 1.9;
+        } else {
+          const rowH = Math.max(wPrev.bbox.y1 - wPrev.bbox.y0, wNext.bbox.y1 - wNext.bbox.y0);
+          return Math.abs(wNext.bbox.y0 - wPrev.bbox.y1) > rowH * 1.45;
+        }
+      };
+
+      while (start > 0 && !isLargeGap(words[start - 1], words[start])) {
+        start--;
+      }
+      while (end < words.length - 1 && !isLargeGap(words[end], words[end + 1])) {
+        end++;
+      }
+
+      sel.startIdx = start;
+      sel.endIdx = end;
+      updateSelectionTextAndRedraw();
+      if ($('chkAutoSpeakOnSelect').checked) {
+        speakCurrentSelection();
+      } else {
+        showToast('段落を選択しました（「▶ 読む」で読み上げます）');
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 6. ステージ上のポインター操作（ドラッグ範囲選択・Apple Pencil手書き・注釈配置）
+     * =========================================================================
+     */
+    function attachStageInteractions(paneType) {
+      const stage = $(`${paneType}Stage`);
+      if (!stage) return;
+
+      let isDragging = false;
+      let dragStartWordIdx = -1;
+
+      const getPageIndexForPane = () => paneType === 'pinned' ? appState.pinnedPageIndex : appState.currentPageIndex;
+
+      const getCanvasCoords = (e) => {
+        const rect = stage.getBoundingClientRect();
+        const paneZoom = paneType === 'pinned' ? appState.pinnedZoom : appState.primaryZoom;
+        return {
+          x: (e.clientX - rect.left) / paneZoom,
+          y: (e.clientY - rect.top) / paneZoom
+        };
+      };
+
+      const onDown = (e) => {
+        if (e.target.closest('.annotation-item') || e.target.closest('.ipad-popover')) return;
+        const pageIdx = getPageIndexForPane();
+        if (pageIdx === null || !appState.pages[pageIdx]) return;
+
+        // ペン手書きモード（Apple Pencil・指・マウス対応）
+        if (appState.toolMode === 'pen') {
+          if (e.button !== undefined && e.button !== 0) return;
+          e.preventDefault();
+          const pageObj = appState.pages[pageIdx];
+          if (!pageObj.inkStrokes) pageObj.inkStrokes = [];
+          const pos = getCanvasCoords(e);
+          const pressure = (e.pressure && e.pressure > 0) ? e.pressure : 0.5;
+          const stroke = {
+            kind: appState.penOptions.kind,
+            color: appState.penOptions.color,
+            width: appState.penOptions.width,
+            points: [{ x: pos.x, y: pos.y, p: pressure }]
+          };
+          pageObj.inkStrokes.push(stroke);
+          stage._activeStroke = stroke;
+          stage._activeStrokePageIdx = pageIdx;
+          redrawInkStrokesForPane(paneType, pageIdx);
+          return;
+        }
+
+        if (appState.toolMode === 'text') {
+          const pos = getCanvasCoords(e);
+          const val = $('annoTextInput').value.trim() || 'ここにメモ';
+          addTextAnnotation(pageIdx, pos.x, pos.y, val);
+          return;
+        }
+
+        if (appState.toolMode === 'math') {
+          const pos = getCanvasCoords(e);
+          placeCurrentMathOnPage(pageIdx, pos.x, pos.y);
+          return;
+        }
+
+        // 「囲んでよむ」モード：iPad風テキスト範囲選択
+        const pageObj = appState.pages[pageIdx];
+        if (!pageObj.ocrDone || !pageObj.ocrWords || pageObj.ocrWords.length === 0) {
+          showToast('このページは文字認識中か、文字が見つかりません');
+          return;
+        }
+
+        const pos = getCanvasCoords(e);
+        const orderedWords = getOrderedWordsForPage(pageObj);
+        const hitIdx = findWordAtPosition(orderedWords, pos.x, pos.y);
+        if (hitIdx === -1) {
+          appState.selection = null;
+          renderAllViews();
+          return;
+        }
+
+        isDragging = true;
+        dragStartWordIdx = hitIdx;
+        appState.selection = {
+          paneType,
+          pageIdx,
+          startIdx: hitIdx,
+          endIdx: hitIdx,
+          orderedWords
+        };
+        updateSelectionTextAndRedraw();
+      };
+
+      const onMove = (e) => {
+        if (stage._activeStroke) {
+          e.preventDefault();
+          const pos = getCanvasCoords(e);
+          const pressure = (e.pressure && e.pressure > 0) ? e.pressure : 0.5;
+          stage._activeStroke.points.push({ x: pos.x, y: pos.y, p: pressure });
+          redrawInkStrokesForPane(paneType, stage._activeStrokePageIdx);
+          return;
+        }
+
+        if (!isDragging || !appState.selection) return;
+        e.preventDefault();
+        const pos = getCanvasCoords(e);
+        const hitIdx = findNearestWordIndex(appState.selection.orderedWords, pos.x, pos.y);
+        if (hitIdx !== -1) {
+          appState.selection.startIdx = Math.min(dragStartWordIdx, hitIdx);
+          appState.selection.endIdx = Math.max(dragStartWordIdx, hitIdx);
+          updateSelectionTextAndRedraw();
+        }
+      };
+
+      const onUp = () => {
+        if (stage._activeStroke) {
+          stage._activeStroke = null;
+          if (appState.isSplitPinOpen && appState.pinnedPageIndex !== null) {
+            redrawInkStrokesForPane('primary', appState.currentPageIndex);
+            redrawInkStrokesForPane('pinned', appState.pinnedPageIndex);
+          }
+          return;
+        }
+
+        if (!isDragging) return;
+        isDragging = false;
+        if (appState.selection) {
+          if ($('chkAutoSpeakOnSelect').checked) {
+            speakCurrentSelection();
+          } else {
+            showToast('範囲を選択しました。ハンドルで微調整するか「▶ 読む」を押してください');
+          }
+        }
+      };
+
+      stage.addEventListener('pointerdown', onDown);
+      stage.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+    }
+
+    attachStageInteractions('primary');
+    attachStageInteractions('pinned');
+
+    function getSelectedWordsText() {
+      const sel = appState.selection;
+      if (!sel || !sel.orderedWords) return '';
+      const s = Math.min(sel.startIdx, sel.endIdx);
+      const e = Math.max(sel.startIdx, sel.endIdx);
+      const slice = sel.orderedWords.slice(s, e + 1);
+      let out = '';
+      slice.forEach((w, idx) => {
+        if (idx > 0) {
+          const prev = slice[idx - 1];
+          const isLatin = /^[A-Za-z0-9.,!?'"-]+$/.test(prev.text) && /^[A-Za-z0-9.,!?'"-]+$/.test(w.text);
+          if (isLatin) out += ' ';
+        }
+        out += w.text;
+      });
+      return out.trim();
+    }
+
+    function updateSelectionTextAndRedraw() {
+      const txt = getSelectedWordsText();
+      if ($('spokenTextInput')) $('spokenTextInput').value = txt;
+      drawOcrWordGuidesForPane('primary', appState.currentPageIndex);
+      renderSelectionHandlesAndPopover('primary');
+      if (appState.isSplitPinOpen && appState.pinnedPageIndex !== null) {
+        drawOcrWordGuidesForPane('pinned', appState.pinnedPageIndex);
+        renderSelectionHandlesAndPopover('pinned');
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 7. Apple Pencil 手書きインク描画・クリア・ツール切替
+     * =========================================================================
+     */
+    function redrawInkStrokesForPane(paneType, pageIdx) {
+      const inkCanvas = $(`${paneType}InkCanvas`);
+      const pageObj = appState.pages[pageIdx];
+      if (!inkCanvas || !pageObj) return;
+
+      const ctx = inkCanvas.getContext('2d');
+      ctx.clearRect(0, 0, inkCanvas.width, inkCanvas.height);
+
+      (pageObj.inkStrokes || []).forEach(stroke => {
+        if (!stroke.points || stroke.points.length === 0) return;
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        if (stroke.kind === 'eraser') {
+          ctx.globalCompositeOperation = 'destination-out';
+          ctx.strokeStyle = 'rgba(0,0,0,1)';
+          ctx.lineWidth = stroke.width * 3.2;
+        } else if (stroke.kind === 'marker') {
+          ctx.globalCompositeOperation = 'multiply';
+          ctx.globalAlpha = 0.36;
+          ctx.strokeStyle = stroke.color;
+          ctx.lineWidth = stroke.width * 3.4;
+        } else {
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.strokeStyle = stroke.color;
+          ctx.lineWidth = stroke.width;
+        }
+
+        if (stroke.points.length === 1) {
+          const pt = stroke.points[0];
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, (ctx.lineWidth * (0.6 + pt.p * 0.8)) / 2, 0, Math.PI * 2);
+          ctx.fillStyle = stroke.color;
+          ctx.fill();
+        } else {
+          for (let i = 1; i < stroke.points.length; i++) {
+            const p0 = stroke.points[i - 1];
+            const p1 = stroke.points[i];
+            if (stroke.kind === 'pen') {
+              ctx.lineWidth = Math.max(1.5, stroke.width * (0.55 + p1.p * 0.9));
+            }
+            ctx.beginPath();
+            ctx.moveTo(p0.x, p0.y);
+            ctx.lineTo(p1.x, p1.y);
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+      });
+    }
+
+    function setToolMode(mode) {
+      appState.toolMode = mode;
+      document.querySelectorAll('.tool-btn').forEach(btn => {
+        const isActive = btn.dataset.tool === mode;
+        btn.className = isActive
+          ? 'tool-btn px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1 bg-blue-600 text-white shadow-sm transition'
+          : 'tool-btn px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1 text-slate-700 hover:bg-white transition';
+      });
+
+      const sidePanel = $('editorSidePanel');
+      $('penToolPanel').classList.add('hidden');
+      $('textToolPanel').classList.add('hidden');
+      $('mathToolPanel').classList.add('hidden');
+
+      if (mode === 'read') {
+        sidePanel.classList.add('hidden');
+        sidePanel.classList.remove('flex');
+      } else {
+        sidePanel.classList.remove('hidden');
+        sidePanel.classList.add('flex');
+        if (mode === 'pen') $('penToolPanel').classList.remove('hidden');
+        if (mode === 'text') $('textToolPanel').classList.remove('hidden');
+        if (mode === 'math') $('mathToolPanel').classList.remove('hidden');
+      }
+    }
+
+    document.querySelectorAll('.tool-btn').forEach(btn => {
+      btn.addEventListener('click', () => setToolMode(btn.dataset.tool));
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.ctrlKey && e.altKey && e.key.toLowerCase() === 't') {
+        e.preventDefault();
+        setToolMode('text');
+        $('annoTextInput').focus();
+      }
+    });
+    document.querySelectorAll('.close-side-panel').forEach(btn => {
+      btn.addEventListener('click', () => setToolMode('read'));
+    });
+
+    document.querySelectorAll('.pen-kind-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        appState.penOptions.kind = btn.dataset.penKind;
+        document.querySelectorAll('.pen-kind-btn').forEach(b => {
+          const active = b === btn;
+          b.className = active
+            ? 'pen-kind-btn py-2 px-2 rounded-xl border-2 border-blue-600 bg-blue-50 text-blue-900 font-bold text-xs flex flex-col items-center gap-0.5'
+            : 'pen-kind-btn py-2 px-2 rounded-xl border border-slate-300 bg-white text-slate-700 font-bold text-xs flex flex-col items-center gap-0.5';
+        });
+      });
+    });
+
+    document.querySelectorAll('.pcolor-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        appState.penOptions.color = btn.dataset.pcolor;
+        document.querySelectorAll('.pcolor-btn').forEach(b => b.classList.remove('ring-2', 'ring-offset-2', 'ring-blue-500'));
+        btn.classList.add('ring-2', 'ring-offset-2', 'ring-blue-500');
+      });
+    });
+
+    $('penWidthSlider').addEventListener('input', (e) => {
+      appState.penOptions.width = parseInt(e.target.value, 10) || 4;
+      $('penWidthLabel').textContent = `${appState.penOptions.width}px`;
+    });
+
+    $('btnUndoInk').addEventListener('click', () => {
+      const pageObj = appState.pages[appState.currentPageIndex];
+      if (pageObj && pageObj.inkStrokes && pageObj.inkStrokes.length > 0) {
+        pageObj.inkStrokes.pop();
+        renderAllViews();
+      }
+    });
+
+    $('btnClearCurrentInk').addEventListener('click', () => {
+      const pageObj = appState.pages[appState.currentPageIndex];
+      if (pageObj) {
+        pageObj.inkStrokes = [];
+        renderAllViews();
+        showToast('このページの手書きをすべて消去しました');
+      }
+    });
+
+    $('btnClearPinnedInk').addEventListener('click', () => {
+      if (appState.pinnedPageIndex === null || !appState.pages[appState.pinnedPageIndex]) {
+        showToast('ピン止め中のページがありません');
+        return;
+      }
+      appState.pages[appState.pinnedPageIndex].inkStrokes = [];
+      renderAllViews();
+      showToast('ピン止め側の手書きをワンボタンでクリアしました');
+    });
+
+    /**
+     * =========================================================================
+     * 8. UDフォントテキスト注釈 ＆ かんたん数式メーカー
+     * =========================================================================
+     */
+    function addTextAnnotation(pageIdx, x, y, text) {
+      const pageObj = appState.pages[pageIdx];
+      if (!pageObj) return;
+      pageObj.annotations.push({
+        id: generateId(),
+        type: 'text',
+        x: Math.max(10, Math.round(x)),
+        y: Math.max(10, Math.round(y)),
+        text,
+        fontSize: parseInt($('annoFontSize').value, 10) || 28,
+        dir: $('annoWritingDir').value,
+        color: appState.textOptions.color,
+        bg: appState.textOptions.bg
+      });
+      renderAllViews();
+    }
+
+    document.querySelectorAll('.tcolor-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        appState.textOptions.color = btn.dataset.tcolor;
+        document.querySelectorAll('.tcolor-btn').forEach(b => b.classList.remove('ring-2', 'ring-offset-2', 'ring-blue-500'));
+        btn.classList.add('ring-2', 'ring-offset-2', 'ring-blue-500');
+      });
+    });
+
+    document.querySelectorAll('.tbg-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        appState.textOptions.bg = btn.dataset.tbg;
+        document.querySelectorAll('.tbg-btn').forEach(b => {
+          b.classList.remove('border-2', 'border-blue-500');
+          b.classList.add('border', 'border-slate-300');
+        });
+        btn.classList.remove('border', 'border-slate-300');
+        btn.classList.add('border-2', 'border-blue-500');
+      });
+    });
+
+    $('btnInsertTextCenter').addEventListener('click', () => {
+      const pageObj = appState.pages[appState.currentPageIndex];
+      if (!pageObj) return;
+      const val = $('annoTextInput').value.trim() || 'ここにメモ';
+      addTextAnnotation(appState.currentPageIndex, pageObj.width * 0.3, pageObj.height * 0.35, val);
+    });
+
+    function mathTokensToHtml(tokens) {
+      if (!tokens || tokens.length === 0) return '<span class="text-xs text-slate-400 font-normal">下のボタンで数字や記号をえらんでね</span>';
+      return tokens.map((tok, idx) => {
+        if (tok.type === 'frac') {
+          return `<span data-midx="${idx}" class="math-frac cursor-pointer hover:bg-indigo-100 rounded px-0.5"><span class="math-frac-num">${tok.num || '?'}</span><span class="math-frac-den">${tok.den || '?'}</span></span>`;
+        }
+        if (tok.type === 'mixed') {
+          return `<span data-midx="${idx}" class="inline-flex items-center cursor-pointer hover:bg-indigo-100 rounded px-0.5"><span>${tok.whole || '?'}</span><span class="math-frac"><span class="math-frac-num">${tok.num || '?'}</span><span class="math-frac-den">${tok.den || '?'}</span></span></span>`;
+        }
+        if (tok.type === 'power') {
+          return `<span data-midx="${idx}" class="cursor-pointer hover:bg-indigo-100 rounded px-0.5">${tok.base || 'x'}<sup class="text-sm">${tok.exp || '2'}</sup></span>`;
+        }
+        if (tok.type === 'sqrt') {
+          return `<span data-midx="${idx}" class="cursor-pointer hover:bg-indigo-100 rounded px-0.5">√<span class="border-t-2 border-current px-0.5">${tok.val || '?'}</span></span>`;
+        }
+        return `<span data-midx="${idx}">${tok.val}</span>`;
+      }).join('');
+    }
+
+    function mathTokensToSpoken(tokens) {
+      return (tokens || []).map(tok => {
+        if (tok.type === 'frac') return `${tok.den || 'しかく'}分の${tok.num || 'しかく'}`;
+        if (tok.type === 'mixed') return `${tok.whole || 'しかく'}と${tok.den || 'しかく'}分の${tok.num || 'しかく'}`;
+        if (tok.type === 'power') return `${tok.base || 'エックス'}の${tok.exp || '2'}乗`;
+        if (tok.type === 'sqrt') return `ルート${tok.val || 'しかく'}`;
+        return tok.val;
+      }).join(' ');
+    }
+
+    function updateMathBuilderPreview() {
+      $('mathVisualPreview').innerHTML = mathTokensToHtml(appState.mathTokens);
+      $('mathReadingPreview').textContent = `よみかた：${mathTokensToSpoken(appState.mathTokens)}`;
+    }
+
+    function openMathSpecialEditor(idx) {
+      const tok = appState.mathTokens[idx];
+      if (!tok || tok.type === 'text') return;
+      appState.editingMathTokenIndex = idx;
+      const box = $('mathSpecialEditor');
+      const inputs = $('mathSpecialInputs');
+      box.classList.remove('hidden');
+
+      if (tok.type === 'frac') {
+        $('mathSpecialTitle').textContent = '分数の入力（上＝分子、下＝分母）';
+        inputs.innerHTML = `
+          <div class="flex flex-col items-center gap-1">
+            <input id="msNum" type="text" value="${tok.num}" placeholder="分子" class="w-16 text-center border-2 border-indigo-400 rounded-lg py-1 font-bold">
+            <div class="w-16 h-0.5 bg-slate-800"></div>
+            <input id="msDen" type="text" value="${tok.den}" placeholder="分母" class="w-16 text-center border-2 border-indigo-400 rounded-lg py-1 font-bold">
+          </div>
+        `;
+        $('msNum').oninput = (e) => { tok.num = e.target.value; updateMathBuilderPreview(); };
+        $('msDen').oninput = (e) => { tok.den = e.target.value; updateMathBuilderPreview(); };
+      } else if (tok.type === 'mixed') {
+        $('mathSpecialTitle').textContent = '帯分数の入力（左＝整数、上＝分子、下＝分母）';
+        inputs.innerHTML = `
+          <input id="msWhole" type="text" value="${tok.whole}" placeholder="整数" class="w-14 text-center border-2 border-indigo-400 rounded-lg py-1 font-bold">
+          <div class="flex flex-col items-center gap-1">
+            <input id="msNum" type="text" value="${tok.num}" placeholder="分子" class="w-14 text-center border-2 border-indigo-400 rounded-lg py-1 font-bold">
+            <div class="w-14 h-0.5 bg-slate-800"></div>
+            <input id="msDen" type="text" value="${tok.den}" placeholder="分母" class="w-14 text-center border-2 border-indigo-400 rounded-lg py-1 font-bold">
+          </div>
+        `;
+        $('msWhole').oninput = (e) => { tok.whole = e.target.value; updateMathBuilderPreview(); };
+        $('msNum').oninput = (e) => { tok.num = e.target.value; updateMathBuilderPreview(); };
+        $('msDen').oninput = (e) => { tok.den = e.target.value; updateMathBuilderPreview(); };
+      } else if (tok.type === 'power') {
+        $('mathSpecialTitle').textContent = 'るい乗の入力（下の文字 と 右上の指数）';
+        inputs.innerHTML = `
+          <input id="msBase" type="text" value="${tok.base}" placeholder="文字/数" class="w-16 text-center border-2 border-indigo-400 rounded-lg py-1 font-bold">
+          <input id="msExp" type="text" value="${tok.exp}" placeholder="何乗" class="w-14 text-center border-2 border-indigo-400 rounded-lg py-1 font-bold text-sm">
+        `;
+        $('msBase').oninput = (e) => { tok.base = e.target.value; updateMathBuilderPreview(); };
+        $('msExp').oninput = (e) => { tok.exp = e.target.value; updateMathBuilderPreview(); };
+      } else if (tok.type === 'sqrt') {
+        $('mathSpecialTitle').textContent = 'ルート（平方根）の中の数字';
+        inputs.innerHTML = `
+          <span class="font-extrabold text-lg">√</span>
+          <input id="msSqrtVal" type="text" value="${tok.val}" placeholder="数字" class="w-20 text-center border-2 border-indigo-400 rounded-lg py-1 font-bold">
+        `;
+        $('msSqrtVal').oninput = (e) => { tok.val = e.target.value; updateMathBuilderPreview(); };
+      }
+    }
+
+    document.querySelectorAll('.math-key').forEach(btn => {
+      btn.addEventListener('click', () => {
+        appState.mathTokens.push({ type: 'text', val: btn.dataset.mtoken });
+        updateMathBuilderPreview();
+      });
+    });
+
+    $('btnMathBackspace').addEventListener('click', () => {
+      appState.mathTokens.pop();
+      $('mathSpecialEditor').classList.add('hidden');
+      updateMathBuilderPreview();
+    });
+
+    $('btnMathClear').addEventListener('click', () => {
+      appState.mathTokens = [];
+      $('mathSpecialEditor').classList.add('hidden');
+      updateMathBuilderPreview();
+    });
+
+    $('btnAddFraction').addEventListener('click', () => {
+      appState.mathTokens.push({ type: 'frac', num: '1', den: '2' });
+      updateMathBuilderPreview();
+      openMathSpecialEditor(appState.mathTokens.length - 1);
+    });
+
+    $('btnAddMixedFraction').addEventListener('click', () => {
+      appState.mathTokens.push({ type: 'mixed', whole: '1', num: '2', den: '3' });
+      updateMathBuilderPreview();
+      openMathSpecialEditor(appState.mathTokens.length - 1);
+    });
+
+    $('btnAddPower').addEventListener('click', () => {
+      appState.mathTokens.push({ type: 'power', base: 'x', exp: '2' });
+      updateMathBuilderPreview();
+      openMathSpecialEditor(appState.mathTokens.length - 1);
+    });
+
+    $('btnAddSqrt').addEventListener('click', () => {
+      appState.mathTokens.push({ type: 'sqrt', val: '2' });
+      updateMathBuilderPreview();
+      openMathSpecialEditor(appState.mathTokens.length - 1);
+    });
+
+    $('btnCloseSpecialEditor').addEventListener('click', () => {
+      $('mathSpecialEditor').classList.add('hidden');
+    });
+
+    $('mathVisualPreview').addEventListener('click', (e) => {
+      const target = e.target.closest('[data-midx]');
+      if (target) openMathSpecialEditor(parseInt(target.dataset.midx, 10));
+    });
+
+    $('btnSpeakMathPreview').addEventListener('click', () => {
+      const spoken = mathTokensToSpoken(appState.mathTokens);
+      if (spoken) speakTextFluent(spoken);
+    });
+
+    function placeCurrentMathOnPage(pageIdx, x, y) {
+      const pageObj = appState.pages[pageIdx];
+      if (!pageObj) return;
+      if (appState.mathTokens.length === 0) {
+        showToast('先に数式ボタンで式を組み立ててください');
+        return;
+      }
+      pageObj.annotations.push({
+        id: generateId(),
+        type: 'math',
+        x: Math.max(10, Math.round(x)),
+        y: Math.max(10, Math.round(y)),
+        html: mathTokensToHtml(appState.mathTokens),
+        spokenText: mathTokensToSpoken(appState.mathTokens)
+      });
+      renderAllViews();
+      showToast('数式をプリントにはりつけました');
+    }
+
+    $('btnPlaceMathOnPage').addEventListener('click', () => {
+      const pageObj = appState.pages[appState.currentPageIndex];
+      if (!pageObj) return;
+      placeCurrentMathOnPage(appState.currentPageIndex, pageObj.width * 0.25, pageObj.height * 0.4);
+    });
+
+    function renderAnnotationsForPane(paneType, pageIdx) {
+      const layer = $(`${paneType}AnnotationLayer`);
+      const pageObj = appState.pages[pageIdx];
+      if (!layer || !pageObj) return;
+      layer.innerHTML = '';
+
+      const paneZoom = paneType === 'pinned' ? appState.pinnedZoom : appState.primaryZoom;
+      (pageObj.annotations || []).forEach(anno => {
+        const el = document.createElement('div');
+        el.className = 'annotation-item group absolute cursor-move select-none rounded-lg px-2 py-1 border border-transparent hover:border-blue-400';
+        el.style.left = `${anno.x * paneZoom}px`;
+        el.style.top = `${anno.y * paneZoom}px`;
+        el.style.transform = `scale(${paneZoom})`;
+        el.style.transformOrigin = 'top left';
+
+        if (anno.type === 'text') {
+          el.style.fontSize = `${anno.fontSize}px`;
+          el.style.color = anno.color;
+          el.style.backgroundColor = anno.bg;
+          el.style.fontWeight = '700';
+          if (anno.dir === 'vertical') el.style.writingMode = 'vertical-rl';
+          el.textContent = anno.text;
+        } else if (anno.type === 'math') {
+          el.className += ' bg-white/95 border-indigo-300 shadow-sm text-2xl font-bold text-indigo-950 flex items-center gap-1';
+          el.innerHTML = anno.html;
+        }
+
+        const ctrl = document.createElement('div');
+        ctrl.className = 'hidden group-hover:flex items-center gap-1 absolute -top-7 left-0 bg-slate-900 text-white rounded-lg px-1.5 py-0.5 text-[11px] font-bold shadow';
+        ctrl.style.writingMode = 'horizontal-tb';
+        ctrl.style.textOrientation = 'mixed';
+        ctrl.innerHTML = `
+          <button type="button" class="anno-speak px-1 hover:text-amber-300">🔊</button>
+          <button type="button" class="anno-del px-1 hover:text-rose-400">✕</button>
+        `;
+        el.appendChild(ctrl);
+
+        ctrl.querySelector('.anno-speak').addEventListener('click', (e) => {
+          e.stopPropagation();
+          speakTextFluent(anno.type === 'math' ? anno.spokenText : anno.text);
+        });
+        ctrl.querySelector('.anno-del').addEventListener('click', (e) => {
+          e.stopPropagation();
+          pageObj.annotations = pageObj.annotations.filter(a => a.id !== anno.id);
+          renderAllViews();
+        });
+
+        el.addEventListener('pointerdown', (e) => {
+          if (e.target.closest('button')) return;
+          e.stopPropagation();
+          const startClientX = e.clientX;
+          const startClientY = e.clientY;
+          const origX = anno.x;
+          const origY = anno.y;
+          const onMoveAnno = (ev) => {
+            anno.x = Math.max(0, Math.round(origX + (ev.clientX - startClientX) / paneZoom));
+            anno.y = Math.max(0, Math.round(origY + (ev.clientY - startClientY) / paneZoom));
+            el.style.left = `${anno.x * paneZoom}px`;
+            el.style.top = `${anno.y * paneZoom}px`;
+          };
+          const onUpAnno = () => {
+            window.removeEventListener('pointermove', onMoveAnno);
+            window.removeEventListener('pointerup', onUpAnno);
+            renderAllViews();
+          };
+          window.addEventListener('pointermove', onMoveAnno);
+          window.addEventListener('pointerup', onUpAnno);
+        });
+
+        layer.appendChild(el);
+      });
+    }
+
+    /**
+     * =========================================================================
+     * 9. ノート・計算用紙テンプレート生成 ＆ ピン止め連携
+     * =========================================================================
+     */
+    function createNoteTemplatePage(tplKey) {
+      const c = document.createElement('canvas');
+      c.width = 1000;
+      c.height = 1350;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, 1000, 1350);
+
+      if (tplKey === 'calc_grid') {
+        // 算数・数学 5mm方眼計算用紙
+        ctx.strokeStyle = '#dbeafe';
+        ctx.lineWidth = 1;
+        for (let x = 40; x <= 960; x += 25) {
+          ctx.beginPath(); ctx.moveTo(x, 90); ctx.lineTo(x, 1310); ctx.stroke();
+        }
+        for (let y = 90; y <= 1310; y += 25) {
+          ctx.beginPath(); ctx.moveTo(40, y); ctx.lineTo(960, y); ctx.stroke();
+        }
+        ctx.strokeStyle = '#93c5fd';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(40, 90, 920, 1220);
+        ctx.beginPath(); ctx.moveTo(500, 90); ctx.lineTo(500, 1310); ctx.stroke();
+        ctx.fillStyle = '#1e3a8a';
+        ctx.font = 'bold 24px "BIZ UDPGothic", sans-serif';
+        ctx.fillText('🧮 計算用紙（ひっ算・途中式メモ）', 45, 65);
+      } else if (tplKey === 'cornell') {
+        // コーネル式ノート
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(40, 40, 920, 1270);
+        ctx.beginPath(); ctx.moveTo(40, 130); ctx.lineTo(960, 130); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(300, 130); ctx.lineTo(300, 1080); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(40, 1080); ctx.lineTo(960, 1080); ctx.stroke();
+
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1.2;
+        for (let y = 175; y < 1080; y += 42) {
+          ctx.beginPath(); ctx.moveTo(315, y); ctx.lineTo(945, y); ctx.stroke();
+        }
+        ctx.fillStyle = '#475569';
+        ctx.font = 'bold 20px "BIZ UDPGothic", sans-serif';
+        ctx.fillText('日付 / テーマ：', 60, 95);
+        ctx.fillText('キーワード・疑問', 60, 168);
+        ctx.fillText('ノート（大事なこと・図・式）', 320, 168);
+        ctx.fillText('まとめ（自分の言葉で1〜2行）', 60, 1118);
+      } else if (tplKey === 'lined') {
+        // よこ罫線ノート
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 1.5;
+        for (let y = 120; y <= 1280; y += 46) {
+          ctx.beginPath(); ctx.moveTo(60, y); ctx.lineTo(940, y); ctx.stroke();
+        }
+        ctx.strokeStyle = '#fca5a5';
+        ctx.beginPath(); ctx.moveTo(120, 80); ctx.lineTo(120, 1300); ctx.stroke();
+      } else if (tplKey === 'vertical_genkou') {
+        // たて書きノート
+        ctx.strokeStyle = '#a7f3d0';
+        ctx.lineWidth = 1.5;
+        for (let x = 920; x >= 80; x -= 52) {
+          ctx.strokeRect(x - 42, 80, 42, 1190);
+        }
+      }
+
+      return {
+        id: generateId(),
+        baseCanvas: c,
+        inkStrokes: [],
+        width: 1000,
+        height: 1350,
+        ocrWords: [],
+        ocrDone: true,
+        pinned: false,
+        annotations: []
+      };
+    }
+
+    function addNotePageAndOptionallyPin(tplKey, autoPin = true) {
+      const pageObj = createNoteTemplatePage(tplKey);
+      if (appState.pages.length === 0) {
+        appState.pages = [pageObj];
+        appState.currentPageIndex = 0;
+        activateWorkspaceUI();
+      } else {
+        appState.pages.push(pageObj);
+        const newIdx = appState.pages.length - 1;
+        if (autoPin) {
+          appState.pinnedPageIndex = newIdx;
+          appState.isSplitPinOpen = true;
+          setToolMode('pen');
+          showToast('計算用紙・ノートを横にピン止めしました（ペンで手書きできます）');
+        } else {
+          appState.currentPageIndex = newIdx;
+        }
+      }
+      renderAllViews();
+    }
+
+    $('btnOpenNoteTemplateModal').addEventListener('click', () => {
+      $('noteTemplateModal').classList.remove('hidden');
+    });
+    $('btnCloseNoteTemplate').addEventListener('click', () => {
+      $('noteTemplateModal').classList.add('hidden');
+    });
+    document.querySelectorAll('.note-tpl-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        $('noteTemplateModal').classList.add('hidden');
+        addNotePageAndOptionallyPin(btn.dataset.noteTpl, $('chkPinCreatedNote').checked);
+      });
+    });
+    $('btnCalcSheetWelcome').addEventListener('click', () => addNotePageAndOptionallyPin('calc_grid', false));
+    $('btnQuickPinnedCalc').addEventListener('click', () => addNotePageAndOptionallyPin('calc_grid', true));
+
+    /**
+     * =========================================================================
+     * 10. LD見やすさ補助（カラーオーバーレイ＆リーディングルーラー）
+     * =========================================================================
+     */
+    $('btnToggleLdAssist').addEventListener('click', () => {
+      $('ldAssistBar').classList.toggle('hidden');
+    });
+
+    document.querySelectorAll('.tint-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        appState.tintColor = btn.dataset.tint;
+        document.querySelectorAll('.tint-btn').forEach(b => {
+          b.classList.remove('border-2', 'border-purple-600');
+          b.classList.add('border', 'border-slate-300');
+        });
+        btn.classList.remove('border', 'border-slate-300');
+        btn.classList.add('border-2', 'border-purple-600');
+        renderAllViews();
+      });
+    });
+
+    document.querySelectorAll('.ruler-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        appState.rulerMode = btn.dataset.ruler;
+        document.querySelectorAll('.ruler-btn').forEach(b => {
+          b.classList.remove('border-2', 'border-purple-600');
+          b.classList.add('border', 'border-slate-300');
+        });
+        btn.classList.remove('border', 'border-slate-300');
+        btn.classList.add('border-2', 'border-purple-600');
+        if (appState.rulerMode === 'off') {
+          $('readingRulerEl').classList.add('hidden');
+        } else {
+          $('readingRulerEl').classList.remove('hidden');
+        }
+      });
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (appState.rulerMode === 'off') return;
+      const ruler = $('readingRulerEl');
+      if (appState.rulerMode === 'horizontal') {
+        ruler.style.left = '0px';
+        ruler.style.top = `${e.clientY - 18}px`;
+        ruler.style.width = '100vw';
+        ruler.style.height = '36px';
+      } else if (appState.rulerMode === 'vertical') {
+        ruler.style.top = '0px';
+        ruler.style.left = `${e.clientX - 20}px`;
+        ruler.style.width = '40px';
+        ruler.style.height = '100vh';
+      }
+    });
+
+    /**
+     * =========================================================================
+     * 11. 日英バイリンガル流暢音声読み上げ・数式変換・句読点ポーズ・カラオケ追従
+     * =========================================================================
+     */
+    function populateEnglishVoicesDropdown() {
+      const select = $('englishVoiceSelect');
+      if (!select || !('speechSynthesis' in window)) return;
+      const voices = window.speechSynthesis.getVoices().filter(v => v.lang && v.lang.toLowerCase().startsWith('en'));
+      const currentVal = select.value;
+      select.innerHTML = '<option value="">英語音声: 自動（ネイティブ優先）</option>';
+      voices.forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = v.voiceURI;
+        opt.textContent = `${v.name} (${v.lang})`;
+        select.appendChild(opt);
+      });
+      if (currentVal) select.value = currentVal;
+    }
+
+    if ($('englishVoiceSelect')) {
+      $('englishVoiceSelect').addEventListener('change', (e) => {
+        appState.preferredEnglishVoiceURI = e.target.value;
+      });
+    }
+
+    function pickBestVoiceForLang(lang) {
+      if (!('speechSynthesis' in window)) return null;
+      const voices = window.speechSynthesis.getVoices();
+      if (lang.startsWith('en')) {
+        if (appState.preferredEnglishVoiceURI) {
+          const chosen = voices.find(v => v.voiceURI === appState.preferredEnglishVoiceURI);
+          if (chosen) return chosen;
+        }
+        const enVoices = voices.filter(v => v.lang && v.lang.toLowerCase().startsWith('en'));
+        const preferredNames = ['Natural', 'Google US English', 'Samantha', 'Daniel', 'Alex', 'Aria', 'Jenny', 'Microsoft'];
+        for (const pName of preferredNames) {
+          const match = enVoices.find(v => v.name.includes(pName));
+          if (match) return match;
+        }
+        return enVoices[0] || null;
+      } else {
+        const jaVoices = voices.filter(v => v.lang && v.lang.toLowerCase().startsWith('ja'));
+        const preferredJa = ['Google 日本語', 'Kyoko', 'Otoya', 'Nanami', 'Haruka', 'Microsoft'];
+        for (const pName of preferredJa) {
+          const match = jaVoices.find(v => v.name.includes(pName));
+          if (match) return match;
+        }
+        return jaVoices[0] || null;
+      }
+    }
+
+    function normalizeMathForSpeech(rawText, isEnglish = false) {
+      let s = rawText || '';
+      if (isEnglish) {
+        return s
+          .replace(/(\d+)\s+(\d+)\/(\d+)/g, '$1 and $2 over $3')
+          .replace(/(\d+)\/(\d+)/g, '$1 over $2')
+          .replace(/√(\d+)/g, 'square root of $1')
+          .replace(/²/g, ' squared')
+          .replace(/³/g, ' cubed')
+          .replace(/\+/g, ' plus ')
+          .replace(/=/g, ' equals ');
+      }
+      return s
+        .replace(/(\d+)\s+(\d+)\/(\d+)/g, '$1と$3分の$2')
+        .replace(/(\d+)\/(\d+)/g, '$2分の$1')
+        .replace(/√(\d+)/g, 'ルート$1')
+        .replace(/²/g, 'の2乗')
+        .replace(/³/g, 'の3乗')
+        .replace(/∠/g, 'かく ')
+        .replace(/△/g, 'さんかくけい ')
+        .replace(/∽/g, 'そうじ ')
+        .replace(/°/g, 'ど')
+        .replace(/[＋+]/g, ' たす ')
+        .replace(/[－-]/g, ' ひく ')
+        .replace(/[×*]/g, ' かける ')
+        .replace(/[÷/]/g, ' わる ')
+        .replace(/[＝=]/g, ' は ');
+    }
+
+    function buildSpeechChunks(text, pauseAtPunctuation) {
+      const rawPieces = pauseAtPunctuation
+        ? text.split(/(?<=[。．！？!?\.、，,])/)
+        : [text];
+      const chunks = [];
+
+      rawPieces.forEach(piece => {
+        const trimmed = piece.trim();
+        if (!trimmed) return;
+        const latinCount = (trimmed.match(/[A-Za-z]/g) || []).length;
+        const jpCount = (trimmed.match(/[\u3040-\u30ff\u4e00-\u9faf]/g) || []).length;
+        const isEnglish = latinCount > 0 && latinCount >= jpCount;
+        const spoken = normalizeMathForSpeech(trimmed, isEnglish);
+        let pauseAfterMs = 0;
+        if (pauseAtPunctuation) {
+          if (/[。．！？!?\.]$/.test(trimmed)) pauseAfterMs = 340;
+          else if (/[、，,]$/.test(trimmed)) pauseAfterMs = 190;
+        }
+        chunks.push({
+          text: spoken,
+          lang: isEnglish ? 'en-US' : 'ja-JP',
+          pauseAfterMs
+        });
+      });
+
+      return chunks.length > 0 ? chunks : [{ text, lang: 'ja-JP', pauseAfterMs: 0 }];
+    }
+
+    function stopSpeech() {
+      appState.speechRunId++;
+      appState.speechQueue = [];
+      appState.queuedSelections = [];
+      appState.isSpeakingNow = false;
+      appState.isPausedNow = false;
+      if (appState.activePauseTimer) {
+        clearTimeout(appState.activePauseTimer);
+        appState.activePauseTimer = null;
+      }
+      appState.activePauseRemainingCallback = null;
+      updateSpeechQueueBadge();
+      updatePauseResumeButtonUI();
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+      if (appState.fallbackHighlightTimer) {
+        clearInterval(appState.fallbackHighlightTimer);
+        appState.fallbackHighlightTimer = null;
+      }
+      appState.activeSpokenWord = null;
+      appState.activeSpeechSelection = null;
+      drawOcrWordGuidesForPane('primary', appState.currentPageIndex);
+      if (appState.isSplitPinOpen && appState.pinnedPageIndex !== null) {
+        drawOcrWordGuidesForPane('pinned', appState.pinnedPageIndex);
+      }
+    }
+
+    function updatePauseResumeButtonUI() {
+      const btn = $('btnPauseResumeSpeak');
+      const icon = $('pauseResumeIcon');
+      const label = $('pauseResumeLabel');
+      if (!btn || !icon || !label) return;
+      if (!appState.isSpeakingNow) {
+        btn.classList.add('hidden');
+        return;
+      }
+      btn.classList.remove('hidden');
+      if (appState.isPausedNow) {
+        btn.className = 'bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold px-3 py-1.5 rounded-xl shadow-sm flex items-center gap-1 transition';
+        icon.textContent = '▶';
+        label.textContent = '再開';
+      } else {
+        btn.className = 'bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-bold px-3 py-1.5 rounded-xl shadow-sm flex items-center gap-1 transition';
+        icon.textContent = '⏸';
+        label.textContent = '一時停止';
+      }
+    }
+
+    function togglePauseResumeSpeech() {
+      if (!appState.isSpeakingNow || !('speechSynthesis' in window)) return;
+      if (!appState.isPausedNow) {
+        appState.isPausedNow = true;
+        window.speechSynthesis.pause();
+        if (appState.activePauseTimer) {
+          clearTimeout(appState.activePauseTimer);
+          appState.activePauseTimer = null;
+        }
+        updatePauseResumeButtonUI();
+        showToast('読み上げを一時停止しました', 1500);
+      } else {
+        appState.isPausedNow = false;
+        window.speechSynthesis.resume();
+        if (appState.activePauseRemainingCallback) {
+          const cb = appState.activePauseRemainingCallback;
+          appState.activePauseRemainingCallback = null;
+          cb();
+        }
+        updatePauseResumeButtonUI();
+        showToast('読み上げを再開しました', 1500);
+      }
+    }
+
+    $('btnPauseResumeSpeak').addEventListener('click', togglePauseResumeSpeech);
+
+    function updateSpeechQueueBadge() {
+      const badge = $('speechQueueBadge');
+      const count = appState.speechQueue.length;
+      if (badge) {
+        if (count > 0) {
+          badge.textContent = `待機: ${count}件`;
+          badge.classList.remove('hidden');
+        } else {
+          badge.classList.add('hidden');
+        }
+      }
+      const pill = $('queueHistoryCountPill');
+      if (pill) {
+        if (count > 0) {
+          pill.textContent = String(count);
+          pill.classList.remove('hidden');
+        } else {
+          pill.classList.add('hidden');
+        }
+      }
+      renderQueueAndHistoryUI();
+    }
+
+    function addSpeechHistoryEntry(text, pageIdx = null) {
+      const cleaned = (text || '').trim();
+      if (!cleaned) return;
+      const now = new Date();
+      const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      appState.speechHistory.unshift({
+        id: generateId(),
+        text: cleaned,
+        pageIdx,
+        timeStr
+      });
+      if (appState.speechHistory.length > 60) {
+        appState.speechHistory.pop();
+      }
+      renderQueueAndHistoryUI();
+    }
+
+    function removeQueueItemAt(index) {
+      if (index < 0 || index >= appState.speechQueue.length) return;
+      const removed = appState.speechQueue.splice(index, 1)[0];
+      if (removed && removed.selectionSnapshot) {
+        appState.queuedSelections = appState.queuedSelections.filter(s => s !== removed.selectionSnapshot);
+      }
+      updateSpeechQueueBadge();
+      drawOcrWordGuidesForPane('primary', appState.currentPageIndex);
+      if (appState.isSplitPinOpen && appState.pinnedPageIndex !== null) {
+        drawOcrWordGuidesForPane('pinned', appState.pinnedPageIndex);
+      }
+      showToast('予約を1件削除しました', 1500);
+    }
+
+    function renderQueueAndHistoryUI() {
+      const qCountEl = $('qhQueueTabCount');
+      const hCountEl = $('qhHistoryTabCount');
+      const qListEl = $('speechQueueListEl');
+      const hListEl = $('speechHistoryListEl');
+      if (!qListEl || !hListEl) return;
+
+      if (qCountEl) qCountEl.textContent = String(appState.speechQueue.length);
+      if (hCountEl) hCountEl.textContent = String(appState.speechHistory.length);
+
+      // 予約リスト描画
+      if (appState.speechQueue.length === 0) {
+        qListEl.innerHTML = '<p class="text-center text-slate-400 py-6 text-xs">現在予約されている項目はありません</p>';
+      } else {
+        qListEl.innerHTML = '';
+        appState.speechQueue.forEach((item, idx) => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between gap-2 bg-amber-50 border border-amber-200 rounded-xl px-2.5 py-2';
+          const pageBadge = item.pageIdx !== null && item.pageIdx !== undefined ? `<span class="text-[10px] font-extrabold bg-amber-200 text-amber-950 px-1.5 py-0.5 rounded mr-1">${item.pageIdx + 1}P</span>` : '';
+          row.innerHTML = `
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center mb-0.5">
+                <span class="text-[10px] font-extrabold text-amber-800 mr-1.5">#${idx + 1}</span>
+                ${pageBadge}
+              </div>
+              <p class="text-xs font-ud text-slate-800 truncate" title="${item.text.replace(/"/g, '&quot;')}">${item.text}</p>
+            </div>
+            <button type="button" class="del-queue-btn shrink-0 bg-white hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-lg px-2 py-1 text-xs font-bold" title="この予約を削除">✕</button>
+          `;
+          row.querySelector('.del-queue-btn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            removeQueueItemAt(idx);
+          });
+          qListEl.appendChild(row);
+        });
+      }
+
+      // 読み上げ履歴描画
+      if (appState.speechHistory.length === 0) {
+        hListEl.innerHTML = '<p class="text-center text-slate-400 py-6 text-xs">まだ読み上げ履歴はありません</p>';
+      } else {
+        hListEl.innerHTML = '';
+        appState.speechHistory.forEach((entry) => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between gap-2 bg-slate-50 hover:bg-blue-50 border border-slate-200 rounded-xl px-2.5 py-2 transition cursor-pointer';
+          const pageBadge = entry.pageIdx !== null && entry.pageIdx !== undefined ? `<span class="text-[10px] font-extrabold bg-blue-100 text-blue-900 px-1.5 py-0.5 rounded mr-1">${entry.pageIdx + 1}P</span>` : '';
+          row.innerHTML = `
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1 mb-0.5">
+                ${pageBadge}
+                <span class="text-[10px] text-slate-400 font-mono">${entry.timeStr}</span>
+              </div>
+              <p class="text-xs font-ud text-slate-800 line-clamp-2">${entry.text}</p>
+            </div>
+            <button type="button" class="replay-hist-btn shrink-0 bg-blue-600 hover:bg-blue-700 text-white rounded-lg px-2 py-1 text-[11px] font-bold" title="もう一度読み上げる">🔊</button>
+          `;
+          row.addEventListener('click', () => {
+            speakTextFluent(entry.text, null, null, entry.pageIdx, null);
+          });
+          hListEl.appendChild(row);
+        });
+      }
+    }
+
+    function speakTextFluent(text, overrideRate = null, wordSlice = null, pageIdx = null, selectionSnapshot = null) {
+      if (!text || !('speechSynthesis' in window)) return;
+
+      const queueMode = $('chkQueueSpeech') ? $('chkQueueSpeech').checked : true;
+
+      // すでに読み上げ中 かつ「1→2連続予約」がONなら、途中で切らずに予約キューへ追加
+      if (queueMode && appState.isSpeakingNow) {
+        appState.speechQueue.push({
+          text,
+          overrideRate,
+          wordSlice,
+          pageIdx,
+          selectionSnapshot
+        });
+        if (selectionSnapshot) {
+          appState.queuedSelections.push(selectionSnapshot);
+          drawOcrWordGuidesForPane('primary', appState.currentPageIndex);
+          if (appState.isSplitPinOpen && appState.pinnedPageIndex !== null) {
+            drawOcrWordGuidesForPane('pinned', appState.pinnedPageIndex);
+          }
+        }
+        updateSpeechQueueBadge();
+        showToast(`予約しました（現在読み上げ中のあとに続けて読みます：待機${appState.speechQueue.length}件）`, 1800);
+        return;
+      }
+
+      // 上書きモードの場合は既存の読み上げをキャンセルして即再生
+      if (!queueMode && appState.isSpeakingNow) {
+        appState.speechRunId++;
+        appState.speechQueue = [];
+        appState.queuedSelections = [];
+        appState.isPausedNow = false;
+        window.speechSynthesis.cancel();
+      }
+
+      startPlayingSpeechItem({ text, overrideRate, wordSlice, pageIdx, selectionSnapshot });
+    }
+
+    function startPlayingSpeechItem(item) {
+      const { text, overrideRate, wordSlice, pageIdx } = item;
+      const runId = ++appState.speechRunId;
+      appState.isSpeakingNow = true;
+      appState.isPausedNow = false;
+      appState.activeSpeechSelection = item.selectionSnapshot || null;
+      updateSpeechQueueBadge();
+      updatePauseResumeButtonUI();
+      addSpeechHistoryEntry(text, pageIdx);
+
+      // 前の項目の黄色表示を消し、新しい項目の範囲を反映
+      drawOcrWordGuidesForPane('primary', appState.currentPageIndex);
+      if (appState.isSplitPinOpen && appState.pinnedPageIndex !== null) {
+        drawOcrWordGuidesForPane('pinned', appState.pinnedPageIndex);
+      }
+
+      if ($('spokenTextInput')) $('spokenTextInput').value = text;
+
+      const rate = overrideRate ?? appState.speechRate;
+      const pauseAtPunctuation = $('chkPauseAtPunctuation') ? $('chkPauseAtPunctuation').checked : true;
+      const chunks = buildSpeechChunks(text, pauseAtPunctuation);
+
+      // 文字位置から対応するOCR単語を特定して黄色ハイライト追従
+      const wordCharRanges = [];
+      if (wordSlice && wordSlice.length > 0 && pageIdx !== null) {
+        let cursor = 0;
+        wordSlice.forEach(w => {
+          const len = Math.max(1, w.text.length);
+          wordCharRanges.push({ start: cursor, end: cursor + len, bbox: w.bbox });
+          cursor += len;
+        });
+      }
+
+      const highlightAtCharOffset = (charOffset) => {
+        if (wordCharRanges.length === 0 || pageIdx === null) return;
+        const found = wordCharRanges.find(r => charOffset >= r.start && charOffset < r.end)
+          || wordCharRanges[Math.min(wordCharRanges.length - 1, Math.floor((charOffset / Math.max(1, text.length)) * wordCharRanges.length))];
+        if (found) {
+          appState.activeSpokenWord = { pageIdx, bbox: found.bbox };
+          if (pageIdx === appState.currentPageIndex) drawOcrWordGuidesForPane('primary', pageIdx);
+          if (appState.isSplitPinOpen && pageIdx === appState.pinnedPageIndex) drawOcrWordGuidesForPane('pinned', pageIdx);
+        }
+      };
+
+      let chunkIdx = 0;
+      let consumedCharsBeforeChunk = 0;
+
+      const finishCurrentItemAndAdvanceQueue = () => {
+        if (runId !== appState.speechRunId) return;
+        if (appState.fallbackHighlightTimer) {
+          clearInterval(appState.fallbackHighlightTimer);
+          appState.fallbackHighlightTimer = null;
+        }
+        appState.activeSpokenWord = null;
+
+        // 予約キュー（2番目、3番目…）が残っていれば、切れ目なく続けて再生する
+        if (appState.speechQueue.length > 0) {
+          const nextItem = appState.speechQueue.shift();
+          if (appState.queuedSelections.length > 0) {
+            appState.queuedSelections.shift();
+          }
+          updateSpeechQueueBadge();
+          drawOcrWordGuidesForPane('primary', appState.currentPageIndex);
+          if (appState.isSplitPinOpen && appState.pinnedPageIndex !== null) {
+            drawOcrWordGuidesForPane('pinned', appState.pinnedPageIndex);
+          }
+          startPlayingSpeechItem(nextItem);
+          return;
+        }
+
+        appState.isSpeakingNow = false;
+        appState.activeSpeechSelection = null;
+        updateSpeechQueueBadge();
+        drawOcrWordGuidesForPane('primary', appState.currentPageIndex);
+        if (appState.isSplitPinOpen && appState.pinnedPageIndex !== null) {
+          drawOcrWordGuidesForPane('pinned', appState.pinnedPageIndex);
+        }
+      };
+
+      const speakNextChunk = () => {
+        if (runId !== appState.speechRunId) return;
+        if (chunkIdx >= chunks.length) {
+          finishCurrentItemAndAdvanceQueue();
+          return;
+        }
+
+        const chunk = chunks[chunkIdx];
+        const utt = new SpeechSynthesisUtterance(chunk.text);
+        utt.lang = chunk.lang;
+        utt.rate = rate;
+        const bestVoice = pickBestVoiceForLang(chunk.lang);
+        if (bestVoice) utt.voice = bestVoice;
+
+        let boundaryFired = false;
+        const chunkStartChar = consumedCharsBeforeChunk;
+        highlightAtCharOffset(chunkStartChar);
+
+        utt.onboundary = (ev) => {
+          if (runId !== appState.speechRunId) return;
+          boundaryFired = true;
+          highlightAtCharOffset(chunkStartChar + (ev.charIndex || 0));
+        };
+
+        // 日本語音声など onboundary が発火しない環境用のタイマー補完
+        if (appState.fallbackHighlightTimer) clearInterval(appState.fallbackHighlightTimer);
+        let elapsedMs = 0;
+        let lastTick = Date.now();
+        const estDurationMs = Math.max(300, (chunk.text.length * 145) / rate);
+        appState.fallbackHighlightTimer = setInterval(() => {
+          const nowTick = Date.now();
+          if (runId !== appState.speechRunId || boundaryFired) {
+            lastTick = nowTick;
+            return;
+          }
+          if (appState.isPausedNow) {
+            lastTick = nowTick;
+            return;
+          }
+          elapsedMs += (nowTick - lastTick);
+          lastTick = nowTick;
+          const progress = Math.min(0.98, elapsedMs / estDurationMs);
+          highlightAtCharOffset(chunkStartChar + Math.floor(chunk.text.length * progress));
+        }, 90);
+
+        utt.onend = () => {
+          if (runId !== appState.speechRunId) return;
+          if (appState.fallbackHighlightTimer) {
+            clearInterval(appState.fallbackHighlightTimer);
+            appState.fallbackHighlightTimer = null;
+          }
+          consumedCharsBeforeChunk += chunk.text.length;
+          chunkIdx++;
+          const pauseMs = chunk.pauseAfterMs || 0;
+          const proceedNext = () => {
+            if (runId !== appState.speechRunId) return;
+            if (appState.isPausedNow) {
+              appState.activePauseRemainingCallback = proceedNext;
+              return;
+            }
+            speakNextChunk();
+          };
+          if (pauseMs > 0) {
+            appState.activePauseTimer = setTimeout(() => {
+              appState.activePauseTimer = null;
+              proceedNext();
+            }, pauseMs);
+          } else {
+            proceedNext();
+          }
+        };
+
+        window.speechSynthesis.speak(utt);
+      };
+
+      speakNextChunk();
+    }
+
+    function speakCurrentSelection(overrideRate = null) {
+      const sel = appState.selection;
+      if (!sel || !sel.orderedWords) return;
+      const s = Math.min(sel.startIdx, sel.endIdx);
+      const e = Math.max(sel.startIdx, sel.endIdx);
+      const slice = sel.orderedWords.slice(s, e + 1);
+      const txt = getSelectedWordsText();
+      const snapshot = {
+        pageIdx: sel.pageIdx,
+        startIdx: s,
+        endIdx: e,
+        orderedWords: sel.orderedWords
+      };
+      speakTextFluent(txt, overrideRate, slice, sel.pageIdx, snapshot);
+    }
+
+    function speakWholePage(pageIdx) {
+      const pageObj = appState.pages[pageIdx];
+      if (!pageObj) return;
+      if (!pageObj.ocrDone || !pageObj.ocrWords || pageObj.ocrWords.length === 0) {
+        showToast('このページには読み上げる文字がありません');
+        return;
+      }
+      const ordered = getOrderedWordsForPage(pageObj);
+      appState.selection = {
+        paneType: pageIdx === appState.pinnedPageIndex ? 'pinned' : 'primary',
+        pageIdx,
+        startIdx: 0,
+        endIdx: ordered.length - 1,
+        orderedWords: ordered
+      };
+      updateSelectionTextAndRedraw();
+      speakCurrentSelection();
+    }
+
+    $('btnReadWholePrimary').addEventListener('click', () => speakWholePage(appState.currentPageIndex));
+    $('btnReadWholePinned').addEventListener('click', () => {
+      if (appState.pinnedPageIndex !== null) speakWholePage(appState.pinnedPageIndex);
+    });
+
+    $('btnReplayText').addEventListener('click', () => {
+      if (appState.selection) {
+        speakCurrentSelection();
+        return;
+      }
+      const txt = $('spokenTextInput').value.trim();
+      if (txt) speakTextFluent(txt);
+    });
+
+    $('btnStopSpeak').addEventListener('click', () => stopSpeech());
+
+    // 速度スライダー（0.5〜10.0・0.05刻み）と数値直接入力の双方向同期
+    function normalizeSpeechRate(rawValue) {
+      const parsed = Number.parseFloat(rawValue);
+      if (!Number.isFinite(parsed)) return null;
+      return Math.min(10.0, Math.max(0.5, Math.round(parsed * 20) / 20));
+    }
+
+    function setSpeechRateValue(rawValue) {
+      const rate = normalizeSpeechRate(rawValue);
+      if (rate === null) return false;
+
+      appState.speechRate = rate;
+      $('rateSlider').value = String(rate);
+
+      const numberInput = $('rateNumberInput');
+      if (numberInput && document.activeElement !== numberInput) {
+        numberInput.value = rate.toFixed(2);
+      }
+      return true;
+    }
+
+    // スライダーと数値欄は同じ状態更新を通し、片方だけ変わる状態を防ぐ。
+    $('rateSlider').addEventListener('input', (e) => {
+      setSpeechRateValue(e.currentTarget.value);
+    });
+
+    $('rateNumberInput').addEventListener('input', (e) => {
+      setSpeechRateValue(e.currentTarget.value);
+    });
+
+    $('rateNumberInput').addEventListener('change', (e) => {
+      if (!setSpeechRateValue(e.currentTarget.value)) {
+        e.currentTarget.value = appState.speechRate.toFixed(2);
+        return;
+      }
+      e.currentTarget.value = appState.speechRate.toFixed(2);
+    });
+
+    // 予約欄・読み上げ履歴ポップオーバーの開閉＆タブ切替
+    function setQueueHistoryTab(tabName) {
+      const isQueue = tabName === 'queue';
+      $('qhQueueSection').classList.toggle('hidden', !isQueue);
+      $('qhHistorySection').classList.toggle('hidden', isQueue);
+      document.querySelectorAll('.qh-tab-btn').forEach(btn => {
+        const active = btn.dataset.qhTab === tabName;
+        btn.className = active
+          ? 'qh-tab-btn px-2.5 py-1 rounded-lg bg-blue-600 text-white font-extrabold text-xs'
+          : 'qh-tab-btn px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs';
+      });
+    }
+
+    $('btnToggleQueueHistoryPanel').addEventListener('click', (e) => {
+      e.stopPropagation();
+      $('queueHistoryPanel').classList.toggle('hidden');
+      renderQueueAndHistoryUI();
+    });
+
+    $('speechQueueBadge').addEventListener('click', (e) => {
+      e.stopPropagation();
+      setQueueHistoryTab('queue');
+      $('queueHistoryPanel').classList.remove('hidden');
+      renderQueueAndHistoryUI();
+    });
+
+    $('btnCloseQueueHistoryPanel').addEventListener('click', () => {
+      $('queueHistoryPanel').classList.add('hidden');
+    });
+
+    document.querySelectorAll('.qh-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => setQueueHistoryTab(btn.dataset.qhTab));
+    });
+
+    $('btnClearAllQueue').addEventListener('click', () => {
+      appState.speechQueue = [];
+      appState.queuedSelections = [];
+      updateSpeechQueueBadge();
+      drawOcrWordGuidesForPane('primary', appState.currentPageIndex);
+      if (appState.isSplitPinOpen && appState.pinnedPageIndex !== null) {
+        drawOcrWordGuidesForPane('pinned', appState.pinnedPageIndex);
+      }
+      showToast('予約リストをすべて削除しました', 1500);
+    });
+
+    $('btnClearSpeechHistory').addEventListener('click', () => {
+      appState.speechHistory = [];
+      renderQueueAndHistoryUI();
+      showToast('読み上げ履歴を消去しました', 1500);
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#queueHistoryPanel') && !e.target.closest('#btnToggleQueueHistoryPanel') && !e.target.closest('#speechQueueBadge')) {
+        $('queueHistoryPanel').classList.add('hidden');
+      }
+    });
+
+    // Space キーで読み上げ中の一時停止／再開、未再生時は選択範囲の読み上げ
+    window.addEventListener('keydown', (e) => {
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+      if (e.key === ' ' && appState.isSpeakingNow) {
+        e.preventDefault();
+        togglePauseResumeSpeech();
+        return;
+      }
+      if ((e.key === ' ' || e.key === 'Enter') && appState.selection) {
+        e.preventDefault();
+        speakCurrentSelection();
+      }
+    });
+
+    /**
+     * =========================================================================
+     * 12. カメラ撮影機能
+     * =========================================================================
+     */
+    let activeCameraStream = null;
+    let cameraFacingMode = 'environment';
+
+    async function openCameraModal() {
+      $('cameraModal').classList.remove('hidden');
+      $('cameraVideo').classList.remove('hidden');
+      $('cameraFallbackBox').classList.add('hidden');
+
+      try {
+        if (activeCameraStream) {
+          activeCameraStream.getTracks().forEach(t => t.stop());
+        }
+        activeCameraStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: cameraFacingMode },
+          audio: false
+        });
+        $('cameraVideo').srcObject = activeCameraStream;
+      } catch (err) {
+        $('cameraVideo').classList.add('hidden');
+        $('cameraFallbackBox').classList.remove('hidden');
+      }
+    }
+
+    function closeCameraModal() {
+      $('cameraModal').classList.add('hidden');
+      if (activeCameraStream) {
+        activeCameraStream.getTracks().forEach(t => t.stop());
+        activeCameraStream = null;
+      }
+    }
+
+    function captureCameraFrame(mode) {
+      const video = $('cameraVideo');
+      if (!video || !video.videoWidth) return;
+      const canvas = document.createElement('canvas');
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      canvas.getContext('2d').drawImage(video, 0, 0);
+
+      const newPage = {
+        id: generateId(),
+        baseCanvas: canvas,
+        inkStrokes: [],
+        width: canvas.width,
+        height: canvas.height,
+        ocrWords: [],
+        ocrDone: false,
+        pinned: false,
+        annotations: []
+      };
+
+      if (mode === 'new' || appState.pages.length === 0) {
+        stopSpeech();
+        appState.pages = [newPage];
+        appState.currentPageIndex = 0;
+        appState.speechHistory = [];
+        renderQueueAndHistoryUI();
+        pendingStartIndex = 0;
+      } else {
+        pendingStartIndex = appState.pages.length;
+        appState.pages.push(newPage);
+        appState.currentPageIndex = pendingStartIndex;
+      }
+
+      closeCameraModal();
+      activateWorkspaceUI();
+      renderAllViews();
+      $('directionChoiceModal').classList.remove('hidden');
+    }
+
+    $('btnOpenCamera').addEventListener('click', openCameraModal);
+    $('btnCameraWelcome').addEventListener('click', openCameraModal);
+    $('btnCloseCamera').addEventListener('click', closeCameraModal);
+    $('btnSwitchCamera').addEventListener('click', () => {
+      cameraFacingMode = cameraFacingMode === 'environment' ? 'user' : 'environment';
+      openCameraModal();
+    });
+    $('btnSnapNewDoc').addEventListener('click', () => captureCameraFrame('new'));
+    $('btnSnapAppendPage').addEventListener('click', () => captureCameraFrame('append'));
+    $('cameraNativeFallbackInput').addEventListener('change', (e) => {
+      closeCameraModal();
+      handleFilesSelected(e.target.files, appState.pages.length > 0 ? 'append' : 'new');
+      e.target.value = '';
+    });
+
+    /**
+     * =========================================================================
+     * 13. 音声リスト初期化 ＆ PNG / PDF 保存書き出し機能
+     * =========================================================================
+     */
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.getVoices();
+      populateEnglishVoicesDropdown();
+      window.speechSynthesis.onvoiceschanged = () => {
+        window.speechSynthesis.getVoices();
+        populateEnglishVoicesDropdown();
+      };
+    }
+
+    $('btnExportModal').addEventListener('click', () => {
+      $('exportModal').classList.remove('hidden');
+    });
+    $('btnCloseExport').addEventListener('click', () => {
+      $('exportModal').classList.add('hidden');
+    });
+
+    function drawTextAnnotationOnCanvas(ctx, anno) {
+      ctx.font = `bold ${anno.fontSize}px "BIZ UDPGothic", sans-serif`;
+      ctx.fillStyle = anno.color;
+      ctx.textBaseline = 'top';
+      const lineStep = anno.fontSize * 1.2;
+
+      if (anno.dir === 'vertical') {
+        let column = 0;
+        let row = 0;
+        [...anno.text].forEach(char => {
+          if (char === '\n') {
+            column++;
+            row = 0;
+            return;
+          }
+          ctx.fillText(char, anno.x - column * lineStep, anno.y + row * lineStep);
+          row++;
+        });
+        return;
+      }
+
+      anno.text.split('\n').forEach((line, row) => {
+        ctx.fillText(line, anno.x, anno.y + row * lineStep);
+      });
+    }
+
+    function renderCompositePageCanvas(pageObj) {
+      const out = document.createElement('canvas');
+      out.width = pageObj.width;
+      out.height = pageObj.height;
+      const ctx = out.getContext('2d', { willReadFrequently: true });
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, out.width, out.height);
+      ctx.drawImage(pageObj.baseCanvas, 0, 0);
+
+      // 手書きストロークを合成
+      if (pageObj.inkStrokes && pageObj.inkStrokes.length > 0) {
+        const tempInk = document.createElement('canvas');
+        tempInk.width = pageObj.width;
+        tempInk.height = pageObj.height;
+        const ictx = tempInk.getContext('2d');
+        pageObj.inkStrokes.forEach(stroke => {
+          if (!stroke.points || stroke.points.length === 0) return;
+          ictx.save();
+          ictx.lineCap = 'round';
+          ictx.lineJoin = 'round';
+          if (stroke.kind === 'eraser') {
+            ictx.globalCompositeOperation = 'destination-out';
+            ictx.strokeStyle = 'rgba(0,0,0,1)';
+            ictx.lineWidth = stroke.width * 3.2;
+          } else if (stroke.kind === 'marker') {
+            ictx.globalCompositeOperation = 'multiply';
+            ictx.globalAlpha = 0.36;
+            ictx.strokeStyle = stroke.color;
+            ictx.lineWidth = stroke.width * 3.4;
+          } else {
+            ictx.globalCompositeOperation = 'source-over';
+            ictx.strokeStyle = stroke.color;
+            ictx.lineWidth = stroke.width;
+          }
+          ictx.beginPath();
+          ictx.moveTo(stroke.points[0].x, stroke.points[0].y);
+          for (let i = 1; i < stroke.points.length; i++) {
+            ictx.lineTo(stroke.points[i].x, stroke.points[i].y);
+          }
+          ictx.stroke();
+          ictx.restore();
+        });
+        ctx.drawImage(tempInk, 0, 0);
+      }
+
+      // テキスト・数式注釈を合成
+      (pageObj.annotations || []).forEach(anno => {
+        ctx.save();
+        if (anno.type === 'text') {
+          drawTextAnnotationOnCanvas(ctx, anno);
+        } else if (anno.type === 'math') {
+          ctx.font = 'bold 28px "BIZ UDPGothic", sans-serif';
+          ctx.fillStyle = '#1e1b4b';
+          ctx.textBaseline = 'top';
+          ctx.fillText(anno.spokenText || '', anno.x, anno.y);
+        }
+        ctx.restore();
+      });
+
+      return out;
+    }
+
+    $('btnDownloadCurrentPng').addEventListener('click', () => {
+      const pageObj = appState.pages[appState.currentPageIndex];
+      if (!pageObj) return;
+      const comp = renderCompositePageCanvas(pageObj);
+      const link = document.createElement('a');
+      link.download = `yomiyomi-page-${appState.currentPageIndex + 1}.png`;
+      link.href = comp.toDataURL('image/png');
+      link.click();
+      $('exportModal').classList.add('hidden');
+      showToast('PNG画像を保存しました');
+    });
+
+    $('btnDownloadAllPdf').addEventListener('click', () => {
+      if (appState.pages.length === 0) return;
+      const { jsPDF } = window.jspdf;
+      let pdf = null;
+      appState.pages.forEach((pageObj, idx) => {
+        const comp = renderCompositePageCanvas(pageObj);
+        const orientation = comp.width > comp.height ? 'l' : 'p';
+        if (idx === 0) {
+          pdf = new jsPDF({ orientation, unit: 'px', format: [comp.width, comp.height] });
+        } else {
+          pdf.addPage([comp.width, comp.height], orientation);
+        }
+        pdf.addImage(comp.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, comp.width, comp.height);
+      });
+      if (pdf) {
+        pdf.save('yomiyomi-workbook.pdf');
+        $('exportModal').classList.add('hidden');
+        showToast('全ページのPDFを保存しました');
+      }
+    });
+
+    /**
+     * =========================================================================
+     * 14. 性能パネル（PCスペック自動検出＆高速・標準・高精細切替）
+     * =========================================================================
+     */
+    function applyPerfPreset(presetKey, customWorkers = null) {
+      const presets = {
+        fast: { maxOcrDim: 720, shortLabel: '性能:超高速' },
+        balanced: { maxOcrDim: 920, shortLabel: '性能:標準' },
+        quality: { maxOcrDim: 1280, shortLabel: '性能:高精細' }
+      };
+      const chosen = presets[presetKey] || presets.balanced;
+      appState.perfConfig.preset = presetKey;
+      appState.perfConfig.maxOcrDim = chosen.maxOcrDim;
+      if (customWorkers !== null) {
+        appState.perfConfig.workerCount = customWorkers;
+      }
+
+      if ($('perfPresetShortLabel')) $('perfPresetShortLabel').textContent = chosen.shortLabel;
+      if ($('perfWorkerSlider')) $('perfWorkerSlider').value = appState.perfConfig.workerCount;
+      if ($('perfWorkerCountLabel')) $('perfWorkerCountLabel').textContent = `${appState.perfConfig.workerCount}個`;
+
+      document.querySelectorAll('.perf-preset-btn').forEach(btn => {
+        const active = btn.dataset.perfPreset === presetKey;
+        btn.className = active
+          ? 'perf-preset-btn py-1.5 px-1 rounded-lg border-2 border-blue-600 bg-blue-50 text-blue-900 font-bold text-[11px] text-center'
+          : 'perf-preset-btn py-1.5 px-1 rounded-lg border border-slate-300 bg-white font-bold text-[11px] text-center';
+      });
+      updateOcrSpeedEstimate();
+    }
+
+    // 画質設定とページ数から、理想条件でのOCR時間・ページ/分を計算する参考値
+    function updateOcrSpeedEstimate() {
+      const pageCountInput = $('ocrEstimatePageCount');
+      const pdfResult = $('pdfOcrEstimate');
+      const imageResult = $('imageOcrEstimate');
+      if (!pageCountInput || !pdfResult || !imageResult) return;
+
+      const rawPageCount = Number.parseInt(pageCountInput.value, 10);
+      const pageCount = Math.min(5000, Math.max(1, Number.isFinite(rawPageCount) ? rawPageCount : 1));
+      const workerCount = Math.min(pageCount, Math.max(1, Number(appState.perfConfig.workerCount) || 2));
+      const maxOcrDim = Number(appState.perfConfig.maxOcrDim) || 920;
+      const secondsPerOcrBatch = Math.pow(maxOcrDim / 920, 2);
+      const ocrBatches = Math.ceil(pageCount / workerCount);
+      const pdfSeconds = pageCount * 0.2 + ocrBatches * secondsPerOcrBatch;
+      const imageSeconds = pageCount * 0.05 + ocrBatches * secondsPerOcrBatch;
+
+      const formatTime = (seconds) => seconds < 60
+        ? `${seconds.toFixed(1)}秒`
+        : `${(seconds / 60).toFixed(1)}分`;
+      const formatEstimate = (seconds, unit) => {
+        const pagesPerMinute = (pageCount / seconds) * 60;
+        return `理論上の最短：約${formatTime(seconds)} ／ 最高：約${pagesPerMinute.toFixed(1)}${unit}/分（${workerCount}ワーカー）`;
+      };
+
+      pdfResult.textContent = formatEstimate(pdfSeconds, 'ページ');
+      imageResult.textContent = formatEstimate(imageSeconds, '枚');
+    }
+
+    (function initHardwarePerfDefaults() {
+      const cores = navigator.hardwareConcurrency || 4;
+      const mem = navigator.deviceMemory || 4;
+      if ($('pcSpecInfoText')) {
+        $('pcSpecInfoText').textContent = `この端末の検出値：論理コア ${cores} / メモリ目安 ${mem}GB`;
+      }
+      if (cores <= 2 || mem <= 2) {
+        applyPerfPreset('fast', 1);
+      } else if (cores >= 8 && mem >= 8) {
+        applyPerfPreset('balanced', 3);
+      } else {
+        applyPerfPreset('balanced', 2);
+      }
+    })();
+
+    $('btnTogglePerfPanel').addEventListener('click', (e) => {
+      e.stopPropagation();
+      $('perfMiniPanel').classList.toggle('hidden');
+    });
+    $('btnClosePerfPanel').addEventListener('click', () => {
+      $('perfMiniPanel').classList.add('hidden');
+    });
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#perfMiniPanel') && !e.target.closest('#btnTogglePerfPanel')) {
+        $('perfMiniPanel').classList.add('hidden');
+      }
+    });
+
+    document.querySelectorAll('.perf-preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        applyPerfPreset(btn.dataset.perfPreset);
+        showToast(`OCRモードを「${btn.textContent}」に変更しました`);
+      });
+    });
+
+    $('perfWorkerSlider').addEventListener('input', (e) => {
+      const count = parseInt(e.target.value, 10) || 2;
+      appState.perfConfig.workerCount = count;
+      $('perfWorkerCountLabel').textContent = `${count}個`;
+      updateOcrSpeedEstimate();
+    });
+
+    // 起動直後にバックグラウンドでOCRワーカーを事前ウォームアップ（初回画像OCRの待ち時間を短縮）
+    setTimeout(() => {
+      getOrCreateOcrWorkerPool('jpn+eng', 1).catch(() => {});
+    }, 800);
+
+    /**
+     * =========================================================================
+     * 15. 利用規約/クレジットモーダル ＆ テストモード（全画面・利用規約閲覧ロック）
+     * =========================================================================
+     */
+    function openTermsModal() {
+      if (appState.isTestMode) {
+        showToast('テストモード中は利用規約・クレジットを閲覧できません');
+        return;
+      }
+      $('termsCreditModal').classList.remove('hidden');
+    }
+
+    function closeTermsModal() {
+      $('termsCreditModal').classList.add('hidden');
+    }
+
+    $('btnOpenTermsModal').addEventListener('click', openTermsModal);
+    $('btnCloseTermsModal').addEventListener('click', closeTermsModal);
+    $('btnConfirmTermsModal').addEventListener('click', closeTermsModal);
+
+    function closeHelpPage() {
+      $('helpPage').classList.add('hidden');
+    }
+
+    $('btnOpenHelpPage').addEventListener('click', () => {
+      const pageCountInput = $('ocrEstimatePageCount');
+      const currentPageCount = Math.max(1, appState.pages.length);
+      pageCountInput.value = currentPageCount;
+      $('ocrEstimatePageCountNote').textContent = appState.pages.length > 0
+        ? `現在の資料は${appState.pages.length}ページです。数を変えると別のページ数でも見積もれます。`
+        : '資料が開かれていないため1ページを初期値にしています。数を変えると見積もりも更新されます。';
+      $('helpPage').classList.remove('hidden');
+      updateOcrSpeedEstimate();
+      $('btnCloseHelpPage').focus();
+    });
+    $('ocrEstimatePageCount').addEventListener('input', updateOcrSpeedEstimate);
+    $('btnCloseHelpPage').addEventListener('click', closeHelpPage);
+    $('btnDoneHelpPage').addEventListener('click', closeHelpPage);
+    $('helpPage').addEventListener('click', (e) => {
+      if (e.target === $('helpPage')) closeHelpPage();
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !$('helpPage').classList.contains('hidden')) {
+        closeHelpPage();
+      }
+    });
+
+    async function setTestMode(enable) {
+      appState.isTestMode = enable;
+      const termsBtn = $('btnOpenTermsModal');
+      const testBtn = $('btnToggleTestMode');
+      const testIcon = $('testModeIcon');
+      const testLabel = $('testModeLabel');
+
+      if (enable) {
+        closeTermsModal();
+        termsBtn.classList.add('hidden');
+        testBtn.className = 'bg-rose-600 hover:bg-rose-700 text-white border border-rose-700 text-[11px] font-bold px-2.5 py-1.5 rounded-xl flex items-center gap-1 shadow-sm transition';
+        testIcon.textContent = '🔒';
+        testLabel.textContent = 'テスト中（解除）';
+
+        // 最大画面（フルスクリーン）へ移行
+        try {
+          if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+            await document.documentElement.requestFullscreen();
+          }
+        } catch (_) {}
+        showToast('テストモードを開始しました（最大画面・利用規約/クレジット非表示）');
+      } else {
+        termsBtn.classList.remove('hidden');
+        testBtn.className = 'bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 text-[11px] font-bold px-2.5 py-1.5 rounded-xl flex items-center gap-1 transition';
+        testIcon.textContent = '🛡️';
+        testLabel.textContent = 'テストモード';
+
+        try {
+          if (document.fullscreenElement && document.exitFullscreen) {
+            await document.exitFullscreen();
+          }
+        } catch (_) {}
+        showToast('テストモードを解除しました');
+      }
+    }
+
+    $('btnToggleTestMode').addEventListener('click', () => {
+      setTestMode(!appState.isTestMode);
+    });
+  </script>
+</body>
+</html>
