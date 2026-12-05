@@ -3,8 +3,8 @@
 <head>
   <link rel="icon" type="image/png" href="アイコン.png">
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>読み読み v0.16</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>読み読み v0.17</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- PDF.js & jsPDF & Tesseract.js -->
@@ -57,6 +57,55 @@
     ::-webkit-scrollbar-thumb:hover {
       background: #94a3b8;
     }
+    body.iphone-device {
+      height: 100dvh !important;
+      box-sizing: border-box;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+    body.iphone-device > header {
+      gap: 0.4rem;
+      padding-left: 0.5rem;
+      padding-right: 0.5rem;
+    }
+    body.iphone-device #pageSidebar {
+      position: absolute;
+      inset-block: 0;
+      left: 0;
+      width: min(82vw, 19rem);
+      background: white;
+      box-shadow: 0.5rem 0 1.5rem rgb(15 23 42 / 0.2);
+    }
+    body.iphone-device #statusSpeechBar {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.4rem;
+    }
+    body.iphone-device #statusSpeechBar > div:first-child {
+      width: 100%;
+      max-width: 100%;
+      overflow-x: auto;
+      padding-bottom: 0.15rem;
+    }
+    body.iphone-device #statusSpeechBar > div:last-child { width: 100%; }
+    body.iphone-device #toolModeGroup { max-width: 100%; overflow-x: auto; }
+    body.iphone-device #primaryPane > div:first-child {
+      align-items: flex-start;
+      flex-wrap: wrap;
+      padding: 0.4rem;
+    }
+    body.iphone-device #primaryPane > div:first-child > div { flex-wrap: wrap; }
+    body.iphone-device #primaryPane button,
+    body.iphone-device #pinnedPane button,
+    body.iphone-device #toolModeGroup .tool-btn,
+    body.iphone-device #btnExpandSidebar { min-height: 40px; }
+    body.iphone-device .iphone-only:not(.hidden) { display: inline-flex !important; }
+    body.iphone-device #pinnedPane > div:first-child { padding: 0.4rem; }
+    body.iphone-device #pageSidebar,
+    body.iphone-device #primaryScrollArea,
+    body.iphone-device #pinnedScrollArea { overscroll-behavior: contain; }
+    body.iphone-device #primaryScrollArea,
+    body.iphone-device #pinnedScrollArea,
+    body.iphone-device #thumbnailList { -webkit-overflow-scrolling: touch; }
   </style>
 </head>
 <body class="bg-slate-100 text-slate-900 h-screen flex flex-col overflow-hidden select-none">
@@ -70,7 +119,7 @@
       <div class="flex items-center gap-2 pr-1">
         <img src="./アイコン.png" alt="読み読み" class="w-9 h-9 object-contain rounded-xl shadow-sm">
         <div>
-          <h1 class="font-round font-extrabold text-base sm:text-lg text-slate-800 leading-tight">読み読み <span class="text-[10px] font-bold text-blue-600">v0.16</span></h1>
+          <h1 class="font-round font-extrabold text-base sm:text-lg text-slate-800 leading-tight">読み読み <span class="text-[10px] font-bold text-blue-600">v0.17</span></h1>
           <p class="text-[10px] sm:text-[11px] text-slate-500 hidden xl:block">LD学習・読み上げ＆ノート支援</p>
         </div>
       </div>
@@ -464,6 +513,7 @@
               <span>📌</span>
               <span id="btnPinLabel">ピン止め</span>
             </button>
+            <button id="btnMobileShowPinned" type="button" class="iphone-only hidden items-center px-2.5 py-1 rounded-lg bg-amber-500 text-white text-xs font-bold" title="ピン止めしたページを表示">📌 ピン止め表示</button>
 
             <!-- ズーム操作（メイン画面専用） -->
             <div class="flex items-center bg-slate-100 rounded-lg border border-slate-300">
@@ -504,6 +554,7 @@
           <div class="flex items-center gap-1.5">
             <span class="text-sm">📌</span>
             <span id="pinnedPageTitle" class="text-xs sm:text-sm font-extrabold text-amber-950">ピン止め：1ページ</span>
+            <button id="btnMobileShowPrimary" type="button" class="iphone-only hidden items-center px-2.5 py-1 rounded-lg bg-blue-600 text-white text-xs font-bold" title="メインページへ戻る">📄 プリントへ</button>
           </div>
           <div class="flex items-center gap-1.5">
             <!-- ピン止め幅プリセット（広げる・半分・狭める） -->
@@ -977,7 +1028,7 @@
       <div class="px-5 sm:px-7 py-4 bg-emerald-50 border-b border-emerald-200 flex items-center justify-between shrink-0">
         <div>
           <h2 id="helpPageTitle" class="font-round font-extrabold text-lg sm:text-2xl text-slate-900">📘 使い方・性能ガイド</h2>
-          <p class="text-xs text-slate-600 mt-1">読み読み v0.16</p>
+          <p class="text-xs text-slate-600 mt-1">読み読み v0.17</p>
         </div>
         <button id="btnCloseHelpPage" type="button" class="text-slate-500 hover:text-slate-800 font-bold text-xl px-2" aria-label="ガイドを閉じる">✕</button>
       </div>
@@ -988,6 +1039,7 @@
             <h3 class="font-round font-extrabold text-blue-950 text-base">1. 読みたい資料を開く</h3>
             <ul class="list-disc pl-5 space-y-1.5">
               <li>「ひらく」からPDFまたは画像を選びます。カメラ撮影やページ追加も使えます。</li>
+              <li>iPhoneなどのスマートフォンではページ一覧を重ねて開き、ピン止めしたページは画面上部のボタンで切り替えて表示します。</li>
               <li>左のページ一覧にあるごみ箱ボタンで、そのページだけを削除できます。OCR処理中は、読み込み後に削除してください。</li>
               <li>文字認識が終わると、ページ上の文字を範囲選択して読み上げられます。PDFに文字情報が含まれている場合は、認識が早く終わることがあります。</li>
               <li>「混在も自動で判定」を選ぶと、各ページの横書き・縦書きを推定します。「区域自動」は初期状態でOFFです。ONにすると空白や枠線から文章区域を分け、OFFならページ全体を1区域として扱います。</li>
@@ -1081,15 +1133,31 @@
 
     const $ = (id) => document.getElementById(id);
 
+    function detectPhoneLayout() {
+      const userAgent = navigator.userAgent || '';
+      const isIPhone = /iPhone|iPod/i.test(userAgent);
+      const isAndroidPhone = /Android.*Mobile/i.test(userAgent);
+      const isSmallTouchScreen = navigator.maxTouchPoints > 1
+        && !!window.matchMedia
+        && window.matchMedia('(max-width: 600px)').matches;
+      return isIPhone || isAndroidPhone || isSmallTouchScreen;
+    }
+
+    const isPhoneLayout = detectPhoneLayout();
+    document.documentElement.classList.toggle('iphone-device', isPhoneLayout);
+    document.body.classList.toggle('iphone-device', isPhoneLayout);
+
     const appState = {
       pages: [],
       currentPageIndex: 0,
       pinnedPageIndex: null,
       isSplitPinOpen: false,
-      isSidebarCollapsed: false,
+      isPhoneLayout,
+      mobilePane: 'primary',
+      isSidebarCollapsed: isPhoneLayout,
       pinnedPanePercent: 46,
-      primaryZoom: 0.72,
-      pinnedZoom: 0.72,
+      primaryZoom: isPhoneLayout ? 0.52 : 0.72,
+      pinnedZoom: isPhoneLayout ? 0.52 : 0.72,
       direction: 'horizontal', // 'horizontal' | 'vertical' | 'auto'
       autoRegionDetection: false,
       toolMode: 'read',        // 'read' | 'pen' | 'text' | 'math'
@@ -2087,13 +2155,23 @@
     function renderAllViews() {
       updateSidebarVisibility();
       renderSidebarThumbnails();
-      renderPane('primary', appState.currentPageIndex);
-      if (appState.isSplitPinOpen && appState.pinnedPageIndex !== null && appState.pages[appState.pinnedPageIndex]) {
-        $('splitResizer').classList.remove('hidden');
-        $('splitResizer').classList.add('flex');
+      const hasPinnedPage = appState.isSplitPinOpen
+        && appState.pinnedPageIndex !== null
+        && !!appState.pages[appState.pinnedPageIndex];
+      const showPinnedOnPhone = appState.isPhoneLayout && hasPinnedPage && appState.mobilePane === 'pinned';
+      const showPrimaryPane = !showPinnedOnPhone;
+      const showPinnedPane = hasPinnedPage && (!appState.isPhoneLayout || showPinnedOnPhone);
+
+      $('primaryPane').classList.toggle('hidden', !showPrimaryPane);
+      $('primaryPane').classList.toggle('flex', showPrimaryPane);
+      if (showPrimaryPane) renderPane('primary', appState.currentPageIndex);
+
+      if (showPinnedPane) {
+        $('splitResizer').classList.toggle('hidden', appState.isPhoneLayout);
+        $('splitResizer').classList.toggle('flex', !appState.isPhoneLayout);
         $('pinnedPane').classList.remove('hidden');
         $('pinnedPane').classList.add('flex');
-        $('pinnedPane').style.flex = `0 0 ${appState.pinnedPanePercent}%`;
+        $('pinnedPane').style.flex = appState.isPhoneLayout ? '1 1 100%' : `0 0 ${appState.pinnedPanePercent}%`;
         renderPane('pinned', appState.pinnedPageIndex);
       } else {
         $('splitResizer').classList.add('hidden');
@@ -2101,8 +2179,20 @@
         $('pinnedPane').classList.add('hidden');
         $('pinnedPane').classList.remove('flex');
       }
+      $('btnMobileShowPinned').classList.toggle('hidden', !appState.isPhoneLayout || !hasPinnedPage || showPinnedOnPhone);
+      $('btnMobileShowPrimary').classList.toggle('hidden', !showPinnedOnPhone);
       updateHeaderControlsState();
     }
+
+    function switchMobilePane(paneName) {
+      if (!appState.isPhoneLayout || !appState.isSplitPinOpen || appState.pinnedPageIndex === null) return;
+      appState.mobilePane = paneName === 'pinned' ? 'pinned' : 'primary';
+      if (appState.mobilePane === 'primary' && appState.toolMode !== 'read') setToolMode('read');
+      renderAllViews();
+    }
+
+    $('btnMobileShowPinned').addEventListener('click', () => switchMobilePane('pinned'));
+    $('btnMobileShowPrimary').addEventListener('click', () => switchMobilePane('primary'));
 
     // ピン止め画面の横幅ドラッグリサイズ＆ワンタップ比率変更
     (function setupSplitResizer() {
@@ -2191,10 +2281,15 @@
           if (e.target.closest('.pin-thumb-btn')) {
             e.stopPropagation();
             togglePinForPage(idx);
+            if (appState.isPhoneLayout) {
+              appState.isSidebarCollapsed = true;
+              updateSidebarVisibility();
+            }
             return;
           }
           appState.currentPageIndex = idx;
           appState.selection = null;
+          if (appState.isPhoneLayout) appState.isSidebarCollapsed = true;
           renderAllViews();
         });
 
@@ -2216,6 +2311,7 @@
       if (appState.pinnedPageIndex === pageIdx) {
         appState.pinnedPageIndex = null;
         appState.isSplitPinOpen = false;
+        appState.mobilePane = 'primary';
       } else if (appState.pinnedPageIndex !== null && appState.pinnedPageIndex > pageIdx) {
         appState.pinnedPageIndex--;
       }
@@ -2224,6 +2320,7 @@
         appState.currentPageIndex = 0;
         appState.pinnedPageIndex = null;
         appState.isSplitPinOpen = false;
+        appState.mobilePane = 'primary';
         deactivateWorkspaceUI();
         renderSidebarThumbnails();
         renderPageOcrTimes();
@@ -2271,10 +2368,14 @@
       if (appState.isSplitPinOpen && appState.pinnedPageIndex === pageIdx) {
         appState.isSplitPinOpen = false;
         appState.pinnedPageIndex = null;
+        appState.mobilePane = 'primary';
       } else {
         appState.pinnedPageIndex = pageIdx;
         appState.isSplitPinOpen = true;
-        showToast(`${pageIdx + 1}ページをピン止めしました（横に並べて操作できます）`);
+        appState.mobilePane = 'primary';
+        showToast(appState.isPhoneLayout
+          ? `${pageIdx + 1}ページをピン止めしました。上部ボタンで表示を切り替えられます`
+          : `${pageIdx + 1}ページをピン止めしました（横に並べて操作できます）`);
       }
       renderAllViews();
     }
@@ -2302,6 +2403,7 @@
     $('btnClosePinnedPane').addEventListener('click', () => {
       appState.isSplitPinOpen = false;
       appState.pinnedPageIndex = null;
+      appState.mobilePane = 'primary';
       renderAllViews();
     });
 
@@ -3588,8 +3690,11 @@
         if (autoPin) {
           appState.pinnedPageIndex = newIdx;
           appState.isSplitPinOpen = true;
+          appState.mobilePane = appState.isPhoneLayout ? 'pinned' : 'primary';
           setToolMode('pen');
-          showToast('計算用紙・ノートを横にピン止めしました（ペンで手書きできます）');
+          showToast(appState.isPhoneLayout
+            ? 'ノートを開きました。上部の「プリントへ」でページに戻れます'
+            : '計算用紙・ノートを横にピン止めしました（ペンで手書きできます）');
         } else {
           appState.currentPageIndex = newIdx;
         }
