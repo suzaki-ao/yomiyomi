@@ -2676,8 +2676,9 @@
           const bounds = region.bounds;
           button.type = 'button';
           button.className = 'region-speak-button pointer-events-auto absolute z-30 flex h-10 w-10 items-center justify-center rounded-full border-2 border-white bg-blue-700 text-white shadow-lg hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-300';
-          button.style.left = `${Math.min(Math.max(6, (bounds.x0 + 4) * paneZoom), Math.max(6, pageObj.width * paneZoom - 46))}px`;
-          button.style.top = `${Math.min(Math.max(6, (bounds.y0 + 4) * paneZoom), Math.max(6, pageObj.height * paneZoom - 46))}px`;
+          // 文書の先頭文字に重ならないよう、区域の上端右側へ置く。
+          button.style.left = `${Math.min(Math.max(6, bounds.x1 * paneZoom - 46), Math.max(6, pageObj.width * paneZoom - 46))}px`;
+          button.style.top = `${Math.min(Math.max(6, bounds.y0 * paneZoom - 46), Math.max(6, pageObj.height * paneZoom - 46))}px`;
           button.title = `区域${index + 1}を読み上げ`;
           button.setAttribute('aria-label', `区域${index + 1}を読み上げ`);
           button.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"></path><path d="M15.5 8.5a5 5 0 0 1 0 7"></path><path d="M19 5a10 10 0 0 1 0 14"></path></svg>';
