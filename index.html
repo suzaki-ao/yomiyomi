@@ -4,7 +4,7 @@
   <link rel="icon" type="image/png" href="アイコン.png">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>読み読み v0.15</title>
+  <title>読み読み v0.16</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- PDF.js & jsPDF & Tesseract.js -->
@@ -70,7 +70,7 @@
       <div class="flex items-center gap-2 pr-1">
         <img src="./アイコン.png" alt="読み読み" class="w-9 h-9 object-contain rounded-xl shadow-sm">
         <div>
-          <h1 class="font-round font-extrabold text-base sm:text-lg text-slate-800 leading-tight">読み読み <span class="text-[10px] font-bold text-blue-600">v0.15</span></h1>
+          <h1 class="font-round font-extrabold text-base sm:text-lg text-slate-800 leading-tight">読み読み <span class="text-[10px] font-bold text-blue-600">v0.16</span></h1>
           <p class="text-[10px] sm:text-[11px] text-slate-500 hidden xl:block">LD学習・読み上げ＆ノート支援</p>
         </div>
       </div>
@@ -168,12 +168,15 @@
         <!-- 予約欄＆読み上げ履歴 ポップオーバーパネル -->
         <div id="queueHistoryPanel" class="hidden absolute right-0 mt-1.5 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border-2 border-slate-300 p-3.5 z-50 text-xs space-y-3">
           <div class="flex items-center justify-between border-b border-slate-200 pb-2">
-            <div class="flex items-center gap-1.5">
-              <button type="button" data-qh-tab="queue" class="qh-tab-btn px-2.5 py-1 rounded-lg bg-blue-600 text-white font-extrabold text-xs">
+            <div class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto pr-1">
+              <button type="button" data-qh-tab="queue" class="qh-tab-btn shrink-0 whitespace-nowrap px-2 py-1 rounded-lg bg-blue-600 text-white font-extrabold text-xs">
                 ⏭️ 予約欄 (<span id="qhQueueTabCount">0</span>)
               </button>
-              <button type="button" data-qh-tab="history" class="qh-tab-btn px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs">
+              <button type="button" data-qh-tab="history" class="qh-tab-btn shrink-0 whitespace-nowrap px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs">
                 🕒 読み上げ履歴 (<span id="qhHistoryTabCount">0</span>)
+              </button>
+              <button type="button" data-qh-tab="ocr-time" class="qh-tab-btn shrink-0 whitespace-nowrap px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs" title="ページごとのOCR処理時間">
+                ⏱ OCR時間 (<span id="qhOcrTabCount">0</span>)
               </button>
             </div>
             <button id="btnCloseQueueHistoryPanel" type="button" class="text-slate-400 hover:text-slate-700 font-bold text-sm px-1">✕</button>
@@ -198,6 +201,17 @@
             </div>
             <div id="speechHistoryListEl" class="max-h-60 overflow-y-auto space-y-1.5 pr-0.5">
               <p class="text-center text-slate-400 py-6 text-xs">まだ読み上げ履歴はありません</p>
+            </div>
+          </div>
+
+          <!-- タブ3：ページ別OCR時間 -->
+          <div id="qhOcrTimeSection" class="hidden space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold text-slate-500">ページごとのOCR処理時間</span>
+              <span class="text-[10px] text-slate-400">0.001秒単位</span>
+            </div>
+            <div id="pageOcrTimeListEl" class="max-h-60 overflow-y-auto space-y-1.5 pr-0.5">
+              <p class="text-center text-slate-400 py-6 text-xs">ページがありません</p>
             </div>
           </div>
         </div>
@@ -327,7 +341,7 @@
         <option value="vertical">縦書き</option>
       </select>
       <label class="inline-flex items-center gap-1 bg-slate-700 px-2 py-0.5 rounded-lg text-[11px] font-bold text-white" title="文章の区域分けを自動で検出します">
-        <input id="chkAutoRegionDetection" type="checkbox" checked class="accent-emerald-400">
+        <input id="chkAutoRegionDetection" type="checkbox" class="accent-emerald-400">
         <span>区域自動</span>
       </label>
       <button id="btnReOcrAll" type="button" class="bg-slate-700 hover:bg-slate-600 px-2 py-0.5 rounded-lg text-[11px] font-bold border border-slate-500">再解析</button>
@@ -461,8 +475,8 @@
         </div>
 
         <!-- スクロールキャンバス領域 -->
-        <div id="primaryScrollArea" class="flex-1 overflow-auto p-4 sm:p-6 flex justify-center items-start relative">
-          <div id="primaryStage" class="relative bg-white shadow-xl rounded-sm select-none" style="transform-origin: top left;">
+        <div id="primaryScrollArea" class="flex-1 overflow-auto p-4 sm:p-6 flex justify-start items-start relative">
+          <div id="primaryStage" class="relative mx-auto shrink-0 bg-white shadow-xl rounded-sm select-none" style="transform-origin: top left;">
             <!-- 下地キャンバス（PDF/画像） -->
             <canvas id="primaryBaseCanvas" class="block pointer-events-none"></canvas>
             <!-- Apple Pencil・手書きメモキャンバス -->
@@ -514,8 +528,8 @@
           </div>
         </div>
 
-        <div id="pinnedScrollArea" class="flex-1 overflow-auto p-4 sm:p-6 flex justify-center items-start relative">
-          <div id="pinnedStage" class="relative bg-white shadow-xl rounded-sm select-none">
+        <div id="pinnedScrollArea" class="flex-1 overflow-auto p-4 sm:p-6 flex justify-start items-start relative">
+          <div id="pinnedStage" class="relative mx-auto shrink-0 bg-white shadow-xl rounded-sm select-none">
             <canvas id="pinnedBaseCanvas" class="block pointer-events-none"></canvas>
             <canvas id="pinnedInkCanvas" class="absolute inset-0 pointer-events-none"></canvas>
             <canvas id="pinnedOverlayCanvas" class="absolute inset-0 pointer-events-none"></canvas>
@@ -963,7 +977,7 @@
       <div class="px-5 sm:px-7 py-4 bg-emerald-50 border-b border-emerald-200 flex items-center justify-between shrink-0">
         <div>
           <h2 id="helpPageTitle" class="font-round font-extrabold text-lg sm:text-2xl text-slate-900">📘 使い方・性能ガイド</h2>
-          <p class="text-xs text-slate-600 mt-1">読み読み v0.15</p>
+          <p class="text-xs text-slate-600 mt-1">読み読み v0.16</p>
         </div>
         <button id="btnCloseHelpPage" type="button" class="text-slate-500 hover:text-slate-800 font-bold text-xl px-2" aria-label="ガイドを閉じる">✕</button>
       </div>
@@ -974,8 +988,9 @@
             <h3 class="font-round font-extrabold text-blue-950 text-base">1. 読みたい資料を開く</h3>
             <ul class="list-disc pl-5 space-y-1.5">
               <li>「ひらく」からPDFまたは画像を選びます。カメラ撮影やページ追加も使えます。</li>
+              <li>左のページ一覧にあるごみ箱ボタンで、そのページだけを削除できます。OCR処理中は、読み込み後に削除してください。</li>
               <li>文字認識が終わると、ページ上の文字を範囲選択して読み上げられます。PDFに文字情報が含まれている場合は、認識が早く終わることがあります。</li>
-              <li>「混在も自動で判定」を選ぶと、各ページの横書き・縦書きを推定します。上部の「区域自動」がONのときだけ、空白や枠線から文章区域を分けます。OFFならページ全体を1区域として扱います。</li>
+              <li>「混在も自動で判定」を選ぶと、各ページの横書き・縦書きを推定します。「区域自動」は初期状態でOFFです。ONにすると空白や枠線から文章区域を分け、OFFならページ全体を1区域として扱います。</li>
             </ul>
           </section>
 
@@ -1015,6 +1030,7 @@
               <li>文字情報を含むPDFは、PDF内の文字方向情報を使ってOCRを省略できる場合があります。スキャン画像だけのPDFや画像は従来どおりOCRします。</li>
               <li>高精細にすると細かい文字を認識しやすくなる場合がありますが、解析に時間がかかり、メモリも多く使います。</li>
               <li>「同時並列ワーカー数」は1〜4個です。数を増やすと複数ページの解析が早くなる場合がありますが、端末への負荷も大きくなります。</li>
+              <li>「予約・履歴」パネルの「OCR時間」タブで、OCRしたページは処理時間、PDF文字データを使ったページは読み込み時間を、それぞれ0.001秒単位で確認できます。</li>
               <li>初期値は端末から得られるコア数・メモリの目安をもとに設定されます。動作が重い場合は「超高速」や少ないワーカー数を選んでください。</li>
             </ul>
 
@@ -1075,7 +1091,7 @@
       primaryZoom: 0.72,
       pinnedZoom: 0.72,
       direction: 'horizontal', // 'horizontal' | 'vertical' | 'auto'
-      autoRegionDetection: true,
+      autoRegionDetection: false,
       toolMode: 'read',        // 'read' | 'pen' | 'text' | 'math'
       tintColor: 'none',
       rulerMode: 'off',        // 'off' | 'horizontal' | 'vertical'
@@ -1160,6 +1176,7 @@
           const arrayBuffer = await file.arrayBuffer();
           const pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
           for (let p = 1; p <= pdfDoc.numPages; p++) {
+            const pageLoadStartedAt = performance.now();
             const page = await pdfDoc.getPage(p);
             const viewport = page.getViewport({ scale: 1.75 });
             const canvas = document.createElement('canvas');
@@ -1218,6 +1235,7 @@
 
             const hasEmbeddedText = embeddedWords.length >= 3;
             const hasRichEmbeddedText = embeddedWords.length >= 12;
+            const loadDurationSec = Math.max(0, (performance.now() - pageLoadStartedAt) / 1000);
             newPages.push({
               id: generateId(),
               baseCanvas: canvas,
@@ -1228,6 +1246,7 @@
               ocrDone: hasEmbeddedText,
               isEmbeddedPdfText: hasEmbeddedText,
               hasRichEmbeddedText,
+              loadDurationSec,
               pinned: false,
               annotations: []
             });
@@ -1321,6 +1340,30 @@
       $('btnExportModal').classList.remove('hidden');
       $('btnExportModal').classList.add('flex');
       $('btnSnapAppendPage').classList.remove('hidden');
+    }
+
+    function deactivateWorkspaceUI() {
+      $('welcomeScreen').classList.remove('hidden');
+      $('primaryPane').classList.add('hidden');
+      $('primaryPane').classList.remove('flex');
+      $('pinnedPane').classList.add('hidden');
+      $('pinnedPane').classList.remove('flex');
+      $('splitResizer').classList.add('hidden');
+      $('splitResizer').classList.remove('flex');
+      $('pageSidebar').classList.add('hidden');
+      $('pageSidebar').classList.remove('flex');
+      $('btnExpandSidebar').classList.add('hidden');
+      $('btnExpandSidebar').classList.remove('flex');
+      $('statusSpeechBar').classList.add('hidden');
+      $('statusSpeechBar').classList.remove('flex');
+      $('toolModeGroup').classList.add('hidden');
+      $('toolModeGroup').classList.remove('flex');
+      $('btnAppendFileWrapper').classList.add('hidden');
+      $('btnAppendFileWrapper').classList.remove('flex');
+      $('btnExportModal').classList.add('hidden');
+      $('btnExportModal').classList.remove('flex');
+      $('btnSnapAppendPage').classList.add('hidden');
+      setToolMode('read');
     }
 
     function updateSidebarVisibility() {
@@ -1916,15 +1959,20 @@
         // 埋め込み文字があるPDFはOCRせず、PDFの文字方向・位置情報で高速にレイアウトする。
         const canUseEmbeddedText = p.isEmbeddedPdfText && (appState.direction !== 'auto' || p.hasRichEmbeddedText);
         if (!forceReOcr && canUseEmbeddedText && p.ocrDone && p.ocrWords.length > 0) {
+          p.ocrMethod = 'pdf-text';
+          p.ocrDurationSec = null;
           analyzePageLayout(p);
           continue;
         }
         p.ocrDone = false;
         p.ocrWords = [];
         p.ocrRegions = [];
+        p.ocrMethod = 'queued';
+        p.ocrDurationSec = null;
         pagesNeedingOcr.push(i);
       }
       renderAllViews();
+      renderPageOcrTimes();
 
       if (pagesNeedingOcr.length === 0) {
         updateOcrStatus(`全${totalPages}ページ高速解析完了（瞬時抽出）`, false);
@@ -1969,12 +2017,16 @@
             const pageObj = appState.pages[pageIdx];
             if (!pageObj) continue;
 
+            const pageOcrStartedAt = performance.now();
+            pageObj.ocrMethod = 'ocr-running';
+            renderPageOcrTimes();
             const preCanvas = createPreprocessedCanvas(pageObj.baseCanvas);
             const invScale = 1 / (preCanvas._ocrScale || 1);
             const offX = preCanvas._cropOffsetX || 0;
             const offY = preCanvas._cropOffsetY || 0;
 
             const result = await worker.recognize(preCanvas, {}, { text: false, blocks: true, hocr: false, tsv: false });
+            const pageOcrDurationSec = Math.max(0, (performance.now() - pageOcrStartedAt) / 1000);
             if (currentQueue !== appState.ocrQueueId) break;
 
             const words = (result.data.words || [])
@@ -1992,6 +2044,8 @@
 
             pageObj.ocrWords = words;
             analyzePageLayout(pageObj);
+            pageObj.ocrDurationSec = pageOcrDurationSec;
+            pageObj.ocrMethod = 'ocr';
             pageObj.ocrDone = true;
             completedCount++;
             updateOcrStatus(`超高速OCR解析中... (${completedCount}/${targetTotal}ページ)`, true);
@@ -2000,6 +2054,7 @@
               renderAllViews();
             }
             renderSidebarThumbnails();
+            renderPageOcrTimes();
           }
         };
 
@@ -2014,6 +2069,10 @@
         }
       } catch (err) {
         console.error(err);
+        appState.pages.forEach(page => {
+          if (page.ocrMethod === 'queued' || page.ocrMethod === 'ocr-running') page.ocrMethod = 'error';
+        });
+        renderPageOcrTimes();
         if (currentQueue === appState.ocrQueueId) {
           updateOcrStatus('OCR解析完了（一部制限あり）', false);
         }
@@ -2101,8 +2160,11 @@
         const th = Math.round(tw * (page.height / page.width));
         thumbCanvas.width = tw;
         thumbCanvas.height = th;
-        thumbCanvas.className = 'rounded shadow-sm bg-white pointer-events-none';
-        thumbCanvas.getContext('2d').drawImage(page.baseCanvas, 0, 0);
+        thumbCanvas.className = 'rounded border border-slate-200 shadow-sm bg-white pointer-events-none';
+        const thumbContext = thumbCanvas.getContext('2d');
+        thumbContext.imageSmoothingEnabled = true;
+        thumbContext.imageSmoothingQuality = 'high';
+        thumbContext.drawImage(page.baseCanvas, 0, 0, page.baseCanvas.width, page.baseCanvas.height, 0, 0, tw, th);
 
         const footer = document.createElement('div');
         footer.className = 'w-full flex items-center justify-between text-xs font-bold px-0.5';
@@ -2110,13 +2172,20 @@
           <span class="text-slate-700">
             ${idx + 1}P ${page.ocrDone ? '✓' : '⏳'}
           </span>
-          <button type="button" class="pin-thumb-btn text-xs px-1.5 py-0.5 rounded-md font-bold ${
-            isPinned ? 'bg-amber-400 text-amber-950' : 'bg-slate-100 hover:bg-amber-100 text-slate-600'
-          }" title="このページをピン止め表示">📌</button>
+          <span class="flex items-center gap-1">
+            <button type="button" class="pin-thumb-btn text-xs px-1.5 py-0.5 rounded-md font-bold ${
+              isPinned ? 'bg-amber-400 text-amber-950' : 'bg-slate-100 hover:bg-amber-100 text-slate-600'
+            }" title="このページをピン止め表示" aria-label="${idx + 1}ページをピン止め">📌</button>
+            <button type="button" class="delete-thumb-btn text-xs px-1.5 py-0.5 rounded-md font-bold bg-rose-50 hover:bg-rose-200 text-rose-700" title="このページを削除" aria-label="${idx + 1}ページを削除">🗑️</button>
+          </span>
         `;
 
         card.appendChild(thumbCanvas);
         card.appendChild(footer);
+        footer.querySelector('.delete-thumb-btn').addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (window.confirm(`${idx + 1}ページを削除しますか？`)) deletePageAt(idx);
+        });
 
         card.addEventListener('click', (e) => {
           if (e.target.closest('.pin-thumb-btn')) {
@@ -2131,6 +2200,52 @@
 
         list.appendChild(card);
       });
+    }
+
+    function deletePageAt(pageIdx) {
+      if (!Number.isInteger(pageIdx) || pageIdx < 0 || pageIdx >= appState.pages.length) return;
+      if (appState.pages.some(page => page.ocrMethod === 'queued' || page.ocrMethod === 'ocr-running')) {
+        showToast('OCR処理が終わってからページを削除してください');
+        return;
+      }
+      const deletedPageNumber = pageIdx + 1;
+      stopSpeech();
+      appState.selection = null;
+      appState.pages.splice(pageIdx, 1);
+
+      if (appState.pinnedPageIndex === pageIdx) {
+        appState.pinnedPageIndex = null;
+        appState.isSplitPinOpen = false;
+      } else if (appState.pinnedPageIndex !== null && appState.pinnedPageIndex > pageIdx) {
+        appState.pinnedPageIndex--;
+      }
+
+      if (appState.pages.length === 0) {
+        appState.currentPageIndex = 0;
+        appState.pinnedPageIndex = null;
+        appState.isSplitPinOpen = false;
+        deactivateWorkspaceUI();
+        renderSidebarThumbnails();
+        renderPageOcrTimes();
+        showToast(`${deletedPageNumber}ページを削除しました`);
+        return;
+      }
+
+      if (appState.currentPageIndex > pageIdx) appState.currentPageIndex--;
+      else if (appState.currentPageIndex === pageIdx) {
+        appState.currentPageIndex = Math.min(pageIdx, appState.pages.length - 1);
+      }
+      if (appState.pinnedPageIndex !== null && appState.pinnedPageIndex >= appState.pages.length) {
+        appState.pinnedPageIndex = null;
+        appState.isSplitPinOpen = false;
+      }
+      if (appState.pinnedPageIndex === appState.currentPageIndex) {
+        appState.pinnedPageIndex = null;
+        appState.isSplitPinOpen = false;
+      }
+      renderAllViews();
+      renderPageOcrTimes();
+      showToast(`${deletedPageNumber}ページを削除しました`);
     }
 
     // ヘッダーコントロールの状態更新関数
@@ -3852,6 +3967,57 @@
           hListEl.appendChild(row);
         });
       }
+      renderPageOcrTimes();
+    }
+
+    function renderPageOcrTimes() {
+      const list = $('pageOcrTimeListEl');
+      if (!list) return;
+      const count = $('qhOcrTabCount');
+      if (count) count.textContent = String(appState.pages.length);
+      if (appState.pages.length === 0) {
+        list.innerHTML = '<p class="text-center text-slate-400 py-6 text-xs">ページがありません</p>';
+        return;
+      }
+
+      list.innerHTML = '';
+      appState.pages.forEach((page, index) => {
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'w-full flex items-center justify-between gap-2 bg-slate-50 hover:bg-blue-50 border border-slate-200 rounded-xl px-2.5 py-2 text-left';
+        const timeLabel = formatPageOcrTime(page);
+        const hasMeasuredTime = typeof page.ocrDurationSec === 'number'
+          || (page.ocrMethod === 'pdf-text' && typeof page.loadDurationSec === 'number');
+        const pageLabel = document.createElement('span');
+        pageLabel.className = 'font-extrabold text-slate-700';
+        pageLabel.textContent = `${index + 1}ページ`;
+        const time = document.createElement('span');
+        time.className = hasMeasuredTime
+          ? 'font-mono font-bold text-blue-800'
+          : 'text-[10px] text-slate-500';
+        time.textContent = timeLabel;
+        row.append(pageLabel, time);
+        row.addEventListener('click', () => {
+          appState.currentPageIndex = index;
+          appState.selection = null;
+          renderAllViews();
+        });
+        list.appendChild(row);
+      });
+    }
+
+    function formatPageOcrTime(page) {
+      if (typeof page.ocrDurationSec === 'number') return `${page.ocrDurationSec.toFixed(3)}s`;
+      if (page.ocrMethod === 'pdf-text' && typeof page.loadDurationSec === 'number') {
+        return `読み込み ${page.loadDurationSec.toFixed(3)}s`;
+      }
+      const statusLabels = {
+        'pdf-text': 'PDF文字データ',
+        'ocr-running': 'OCR中…',
+        queued: '待機中',
+        error: '失敗'
+      };
+      return statusLabels[page.ocrMethod] || (page.ocrDone ? '計測なし' : '未実行');
     }
 
     function speakTextFluent(text, overrideRate = null, wordSlice = null, pageIdx = null, selectionSnapshot = null) {
@@ -4144,13 +4310,15 @@
     // 予約欄・読み上げ履歴ポップオーバーの開閉＆タブ切替
     function setQueueHistoryTab(tabName) {
       const isQueue = tabName === 'queue';
+      const isHistory = tabName === 'history';
       $('qhQueueSection').classList.toggle('hidden', !isQueue);
-      $('qhHistorySection').classList.toggle('hidden', isQueue);
+      $('qhHistorySection').classList.toggle('hidden', !isHistory);
+      $('qhOcrTimeSection').classList.toggle('hidden', tabName !== 'ocr-time');
       document.querySelectorAll('.qh-tab-btn').forEach(btn => {
         const active = btn.dataset.qhTab === tabName;
         btn.className = active
-          ? 'qh-tab-btn px-2.5 py-1 rounded-lg bg-blue-600 text-white font-extrabold text-xs'
-          : 'qh-tab-btn px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs';
+          ? 'qh-tab-btn shrink-0 whitespace-nowrap px-2 py-1 rounded-lg bg-blue-600 text-white font-extrabold text-xs'
+          : 'qh-tab-btn shrink-0 whitespace-nowrap px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs';
       });
     }
 
