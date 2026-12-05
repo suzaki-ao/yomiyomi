@@ -524,6 +524,11 @@
           </div>
         </div>
 
+        <div id="primaryRegionSpeakList" class="shrink-0 items-center gap-2 border-b border-blue-200 bg-blue-50 px-3 py-1.5" style="display:none">
+          <span class="shrink-0 text-[11px] font-extrabold text-blue-950">区域ごとに読む</span>
+          <div class="region-speak-buttons flex min-w-0 gap-1.5 overflow-x-auto py-0.5"></div>
+        </div>
+
         <!-- スクロールキャンバス領域 -->
         <div id="primaryScrollArea" class="flex-1 overflow-auto p-4 sm:p-6 flex justify-start items-start relative">
           <div id="primaryStage" class="relative mx-auto shrink-0 bg-white shadow-xl rounded-sm select-none" style="transform-origin: top left;">
@@ -577,6 +582,11 @@
               ✕ 閉じる
             </button>
           </div>
+        </div>
+
+        <div id="pinnedRegionSpeakList" class="shrink-0 items-center gap-2 border-b border-amber-300 bg-amber-50 px-3 py-1.5" style="display:none">
+          <span class="shrink-0 text-[11px] font-extrabold text-amber-950">区域ごとに読む</span>
+          <div class="region-speak-buttons flex min-w-0 gap-1.5 overflow-x-auto py-0.5"></div>
         </div>
 
         <div id="pinnedScrollArea" class="flex-1 overflow-auto p-4 sm:p-6 flex justify-start items-start relative">
@@ -1051,7 +1061,7 @@
             <ul class="list-disc pl-5 space-y-1.5">
               <li>「囲んでよむ」を選び、文字の上から読みたい範囲をドラッグします。「区域自動」がONの場合、検出した複数の区域は破線で囲みます。選択した範囲は、読み上げ中に黄色で表示され、発話中の単語はより濃い黄色になります。</li>
               <li>範囲のハンドルで始まりと終わりを調整できます。選択後に表示される「読む」ボタンでも読み上げを開始できます。</li>
-              <li>各文章区域に表示される青いスピーカーマークを押すと、その区域だけを読み上げます。読み上げ中は区域の文字が黄色で表示されます。</li>
+              <li>ページ画像の外側にある「区域ごとに読む」欄から、青い「🔊 区域n」ボタンを押すとその区域だけを読み上げます。ボタンはページ画像に重なりません。読み上げ中は区域の文字が黄色で表示されます。</li>
               <li>範囲選択後の「区域全体」ボタンからも、その区域だけをまとめて読み上げられます。読み順は検出した区域ごとに並びます。</li>
               <li>速度は「はやさ」で調整します。「とめる」で停止、読み上げ中は一時停止・再開もできます。</li>
               <li>読み上げテキスト欄の「もう一度」で、入力欄の文章を再生できます。</li>
@@ -2494,6 +2504,7 @@
 
       drawOcrWordGuidesForPane(paneType, pageIdx);
       renderAnnotationsForPane(paneType, pageIdx);
+      renderRegionSpeakControls(paneType, pageIdx);
       renderSelectionHandlesAndPopover(paneType);
     }
 
@@ -2501,6 +2512,54 @@
       if (!pageObj || !pageObj.ocrWords || pageObj.ocrWords.length === 0) return [];
       if (!pageObj.ocrRegions || pageObj.ocrRegions.length === 0) analyzePageLayout(pageObj);
       return pageObj.ocrRegions.flatMap(region => region.orderedWords);
+    }
+
+    function renderRegionSpeakControls(paneType, pageIdx) {
+      const panel = $(`${paneType}RegionSpeakList`);
+      const buttonList = panel && panel.querySelector('.region-speak-buttons');
+      if (!panel || !buttonList) return;
+
+      buttonList.replaceChildren();
+      const pageObj = appState.pages[pageIdx];
+      if (!pageObj || !pageObj.ocrDone || !pageObj.ocrWords || pageObj.ocrWords.length === 0) {
+        panel.style.display = 'none';
+        return;
+      }
+
+      const orderedWords = getOrderedWordsForPage(pageObj);
+      const regions = pageObj.ocrRegions || [];
+      const buttonColor = paneType === 'pinned'
+        ? 'bg-amber-700 hover:bg-amber-800 focus:ring-amber-300'
+        : 'bg-blue-700 hover:bg-blue-800 focus:ring-blue-300';
+      regions.forEach((region, index) => {
+        if (!region.orderedWords || region.orderedWords.length === 0) return;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = `shrink-0 inline-flex min-h-10 items-center gap-1 rounded-full border border-white px-3 text-xs font-bold text-white shadow-sm focus:outline-none focus:ring-2 ${buttonColor}`;
+        button.title = `区域${index + 1}を読み上げ`;
+        button.setAttribute('aria-label', `区域${index + 1}を読み上げ`);
+        button.innerHTML = '<span aria-hidden="true">🔊</span><span>区域' + (index + 1) + '</span>';
+        button.addEventListener('click', () => {
+          const regionIndices = orderedWords
+            .map((word, wordIndex) => word.regionId === region.id ? wordIndex : -1)
+            .filter(wordIndex => wordIndex >= 0);
+          if (regionIndices.length === 0) return;
+          appState.selection = {
+            paneType,
+            pageIdx,
+            startIdx: regionIndices[0],
+            endIdx: regionIndices[regionIndices.length - 1],
+            orderedWords,
+            regionId: region.id,
+            direction: region.direction || appState.direction
+          };
+          updateSelectionTextAndRedraw();
+          speakCurrentSelection();
+        });
+        buttonList.appendChild(button);
+      });
+
+      panel.style.display = buttonList.childElementCount > 0 ? 'flex' : 'none';
     }
 
     // 段落・行ごとの最大文字サイズに揃えた統一感のある青色ハイライト＆黄色カラオケ追従描画
@@ -2663,47 +2722,7 @@
       uiLayer.innerHTML = '';
 
       const pageIdx = paneType === 'pinned' ? appState.pinnedPageIndex : appState.currentPageIndex;
-      const pageObj = appState.pages[pageIdx];
       const paneZoom = paneType === 'pinned' ? appState.pinnedZoom : appState.primaryZoom;
-
-      // OCR区域ごとに、範囲選択なしで読めるスピーカーボタンを配置
-      if (pageObj && pageObj.ocrDone && pageObj.ocrWords && pageObj.ocrWords.length > 0) {
-        const orderedWords = getOrderedWordsForPage(pageObj);
-        const regions = pageObj.ocrRegions || [];
-        regions.forEach((region, index) => {
-          if (!region.orderedWords || region.orderedWords.length === 0) return;
-          const button = document.createElement('button');
-          const bounds = region.bounds;
-          button.type = 'button';
-          button.className = 'region-speak-button pointer-events-auto absolute z-30 flex h-10 w-10 items-center justify-center rounded-full border-2 border-white bg-blue-700 text-white shadow-lg hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-300';
-          // 文書の先頭文字に重ならないよう、区域の上端右側へ置く。
-          button.style.left = `${Math.min(Math.max(6, bounds.x1 * paneZoom - 46), Math.max(6, pageObj.width * paneZoom - 46))}px`;
-          button.style.top = `${Math.min(Math.max(6, bounds.y0 * paneZoom - 46), Math.max(6, pageObj.height * paneZoom - 46))}px`;
-          button.title = `区域${index + 1}を読み上げ`;
-          button.setAttribute('aria-label', `区域${index + 1}を読み上げ`);
-          button.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"></path><path d="M15.5 8.5a5 5 0 0 1 0 7"></path><path d="M19 5a10 10 0 0 1 0 14"></path></svg>';
-          button.addEventListener('pointerdown', event => event.stopPropagation());
-          button.addEventListener('click', event => {
-            event.stopPropagation();
-            const regionIndices = orderedWords
-              .map((word, wordIndex) => word.regionId === region.id ? wordIndex : -1)
-              .filter(wordIndex => wordIndex >= 0);
-            if (regionIndices.length === 0) return;
-            appState.selection = {
-              paneType,
-              pageIdx,
-              startIdx: regionIndices[0],
-              endIdx: regionIndices[regionIndices.length - 1],
-              orderedWords,
-              regionId: region.id,
-              direction: region.direction || appState.direction
-            };
-            updateSelectionTextAndRedraw();
-            speakCurrentSelection();
-          });
-          uiLayer.appendChild(button);
-        });
-      }
 
       const sel = appState.selection;
       if (!sel || sel.pageIdx !== pageIdx || !sel.orderedWords || sel.orderedWords.length === 0) return;
