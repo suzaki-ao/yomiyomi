@@ -4,7 +4,7 @@
   <link rel="icon" type="image/png" href="アイコン.png">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>読み読み v0.17</title>
+  <title>読み読み v0.19</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- PDF.js & jsPDF & Tesseract.js -->
@@ -119,7 +119,7 @@
       <div class="flex items-center gap-2 pr-1">
         <img src="./アイコン.png" alt="読み読み" class="w-9 h-9 object-contain rounded-xl shadow-sm">
         <div>
-          <h1 class="font-round font-extrabold text-base sm:text-lg text-slate-800 leading-tight">読み読み <span class="text-[10px] font-bold text-blue-600">v0.17</span></h1>
+          <h1 class="font-round font-extrabold text-base sm:text-lg text-slate-800 leading-tight">読み読み <span class="text-[10px] font-bold text-blue-600">v0.19</span></h1>
           <p class="text-[10px] sm:text-[11px] text-slate-500 hidden xl:block">LD学習・読み上げ＆ノート支援</p>
         </div>
       </div>
@@ -307,7 +307,7 @@
               <span>同時並列ワーカー数</span>
               <span id="perfWorkerCountLabel" class="font-mono text-blue-700">2個</span>
             </div>
-            <input id="perfWorkerSlider" type="range" min="1" max="4" step="1" value="2" class="w-full accent-blue-600 cursor-pointer h-1.5">
+          <input id="perfWorkerSlider" type="range" min="1" max="8" step="1" value="2" class="w-full accent-blue-600 cursor-pointer h-1.5">
           </div>
         </div>
       </div>
@@ -1028,7 +1028,7 @@
       <div class="px-5 sm:px-7 py-4 bg-emerald-50 border-b border-emerald-200 flex items-center justify-between shrink-0">
         <div>
           <h2 id="helpPageTitle" class="font-round font-extrabold text-lg sm:text-2xl text-slate-900">📘 使い方・性能ガイド</h2>
-          <p class="text-xs text-slate-600 mt-1">読み読み v0.17</p>
+          <p class="text-xs text-slate-600 mt-1">読み読み v0.19</p>
         </div>
         <button id="btnCloseHelpPage" type="button" class="text-slate-500 hover:text-slate-800 font-bold text-xl px-2" aria-label="ガイドを閉じる">✕</button>
       </div>
@@ -1051,7 +1051,8 @@
             <ul class="list-disc pl-5 space-y-1.5">
               <li>「囲んでよむ」を選び、文字の上から読みたい範囲をドラッグします。「区域自動」がONの場合、検出した複数の区域は破線で囲みます。選択した範囲は、読み上げ中に黄色で表示され、発話中の単語はより濃い黄色になります。</li>
               <li>範囲のハンドルで始まりと終わりを調整できます。選択後に表示される「読む」ボタンでも読み上げを開始できます。</li>
-              <li>区域内の文字を選択したあと「区域全体」を押すと、その区域だけをまとめて読み上げます。読み順は検出した区域ごとに並びます。</li>
+              <li>各文章区域に表示される青いスピーカーマークを押すと、その区域だけを読み上げます。読み上げ中は区域の文字が黄色で表示されます。</li>
+              <li>範囲選択後の「区域全体」ボタンからも、その区域だけをまとめて読み上げられます。読み順は検出した区域ごとに並びます。</li>
               <li>速度は「はやさ」で調整します。「とめる」で停止、読み上げ中は一時停止・再開もできます。</li>
               <li>読み上げテキスト欄の「もう一度」で、入力欄の文章を再生できます。</li>
             </ul>
@@ -1081,8 +1082,10 @@
             <ul class="list-disc pl-5 space-y-1.5">
               <li>文字情報を含むPDFは、PDF内の文字方向情報を使ってOCRを省略できる場合があります。スキャン画像だけのPDFや画像は従来どおりOCRします。</li>
               <li>高精細にすると細かい文字を認識しやすくなる場合がありますが、解析に時間がかかり、メモリも多く使います。</li>
-              <li>「同時並列ワーカー数」は1〜4個です。数を増やすと複数ページの解析が早くなる場合がありますが、端末への負荷も大きくなります。</li>
+              <li>「同時並列ワーカー数」は端末のコア数・メモリ目安から1〜最大8個の範囲で設定されます。増やすと複数ページを早く処理できる場合がありますが、メモリや発熱の負荷も増えます。</li>
               <li>「予約・履歴」パネルの「OCR時間」タブで、OCRしたページは処理時間、PDF文字データを使ったページは読み込み時間を、それぞれ0.001秒単位で確認できます。</li>
+              <li>「超高速」は画像を720pxに縮小し、速度向けの日本語学習データを使います。小さな文字や複雑な紙面では認識精度が下がることがあるため、読み取り結果を確認してください。</li>
+              <li>上の「最高速度（理論値上限）」は、端末が許す最大ワーカー数と720px設定を使った参考計算です。実際の速度は端末、発熱、ページ内容、ブラウザーなどで変わります。</li>
               <li>初期値は端末から得られるコア数・メモリの目安をもとに設定されます。動作が重い場合は「超高速」や少ないワーカー数を選んでください。</li>
             </ul>
 
@@ -1104,7 +1107,11 @@
                   <p id="imageOcrEstimate" class="mt-1 text-xs text-violet-900">計算中...</p>
                 </div>
               </div>
-              <p class="text-[11px] text-slate-500">目安の計算条件：標準サイズ920pxでOCRを1ページ1秒とする理想モデル。選択中の画質設定とワーカー数を反映し、PDFのページ描画は0.2秒/ページ、画像読み込みは0.05秒/ページと仮定しています。実測値ではなく、実際は端末・ページ内容・ブラウザーなどで長くなります。文字情報を含むPDFはOCRを省略して抽出できる場合があり、この見積もりには含めません。</p>
+              <div class="rounded-lg bg-emerald-50 border border-emerald-200 p-2.5">
+                <p class="font-extrabold text-emerald-950">🚀 最高速度（理論値上限）</p>
+                <p id="ocrMaximumSpeedEstimate" class="mt-1 text-xs text-emerald-900">計算中...</p>
+              </div>
+              <p class="text-[11px] text-slate-500">目安の計算条件：標準サイズ920pxでOCRを1ページ1秒とする理想モデル。上の2つは選択中の画質設定とワーカー数を反映し、PDFのページ描画は0.2秒/ページ、画像読み込みは0.05秒/ページと仮定しています。最高速度は超高速720pxと端末が許す最大ワーカー数で計算します。実測値ではなく、実際は端末・ページ内容・ブラウザーなどで長くなります。文字情報を含むPDFはOCRを省略して抽出できる場合があり、この見積もりには含めません。</p>
             </div>
           </section>
         </div>
@@ -1182,13 +1189,14 @@
       // OCRワーカー管理
       ocrQueueId: 0,
       ocrWorkers: [],
-      cachedWorkerPool: { lang: null, workers: [] },
+      cachedWorkerPool: { key: null, workers: [], pending: Promise.resolve() },
 
       // PC性能プロファイル＆テストモード状態
       perfConfig: {
         preset: 'balanced', // 'fast' | 'balanced' | 'quality'
         maxOcrDim: 920,
-        workerCount: 2
+        workerCount: 2,
+        maxWorkerCount: 2
       },
       isTestMode: false,
       testModePasscode: '',
@@ -1991,26 +1999,40 @@
 
     async function getOrCreateOcrWorkerPool(langPack, desiredCount) {
       const pool = appState.cachedWorkerPool;
-      if (pool.lang !== langPack) {
-        for (const w of pool.workers) {
-          try { await w.terminate(); } catch (_) {}
+      const model = appState.perfConfig.preset === 'fast' ? 'fast' : 'default';
+      const poolKey = `${langPack}|${model}`;
+      const setup = pool.pending.then(async () => {
+        if (pool.key !== poolKey) {
+          for (const worker of pool.workers) {
+            try { await worker.terminate(); } catch (_) {}
+          }
+          pool.key = poolKey;
+          pool.workers = [];
         }
-        pool.lang = langPack;
-        pool.workers = [];
-      }
-      while (pool.workers.length < desiredCount) {
-        const w = await Tesseract.createWorker(langPack);
-        await w.setParameters({
-          tessedit_pageseg_mode: langPack === 'jpn+jpn_vert+eng' ? '3' : langPack.includes('vert') ? '5' : '6',
-          tessjs_create_hocr: '0',
-          tessjs_create_tsv: '0',
-          tessjs_create_box: '0',
-          tessjs_create_unlv: '0',
-          tessjs_create_osd: '0'
-        });
-        pool.workers.push(w);
-      }
-      return pool.workers.slice(0, desiredCount);
+        while (pool.workers.length < desiredCount) {
+          const workerOptions = model === 'fast'
+            ? { langPath: 'https://tessdata.projectnaptha.com/4.0.0_fast' }
+            : {};
+          const worker = await Tesseract.createWorker(langPack, 1, workerOptions);
+          try {
+            await worker.setParameters({
+              tessedit_pageseg_mode: langPack === 'jpn+jpn_vert+eng' ? '3' : langPack.includes('vert') ? '5' : '6',
+              tessjs_create_hocr: '0',
+              tessjs_create_tsv: '0',
+              tessjs_create_box: '0',
+              tessjs_create_unlv: '0',
+              tessjs_create_osd: '0'
+            });
+            pool.workers.push(worker);
+          } catch (error) {
+            try { await worker.terminate(); } catch (_) {}
+            throw error;
+          }
+        }
+        return pool.workers.slice(0, desiredCount);
+      });
+      pool.pending = setup.catch(() => {});
+      return setup;
     }
 
     async function startBatchOcrFromIndex(startIndex = 0, forceReOcr = false) {
@@ -2640,11 +2662,51 @@
       if (!uiLayer) return;
       uiLayer.innerHTML = '';
 
-      const sel = appState.selection;
       const pageIdx = paneType === 'pinned' ? appState.pinnedPageIndex : appState.currentPageIndex;
+      const pageObj = appState.pages[pageIdx];
+      const paneZoom = paneType === 'pinned' ? appState.pinnedZoom : appState.primaryZoom;
+
+      // OCR区域ごとに、範囲選択なしで読めるスピーカーボタンを配置
+      if (pageObj && pageObj.ocrDone && pageObj.ocrWords && pageObj.ocrWords.length > 0) {
+        const orderedWords = getOrderedWordsForPage(pageObj);
+        const regions = pageObj.ocrRegions || [];
+        regions.forEach((region, index) => {
+          if (!region.orderedWords || region.orderedWords.length === 0) return;
+          const button = document.createElement('button');
+          const bounds = region.bounds;
+          button.type = 'button';
+          button.className = 'region-speak-button pointer-events-auto absolute z-30 flex h-10 w-10 items-center justify-center rounded-full border-2 border-white bg-blue-700 text-white shadow-lg hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-300';
+          button.style.left = `${Math.min(Math.max(6, (bounds.x0 + 4) * paneZoom), Math.max(6, pageObj.width * paneZoom - 46))}px`;
+          button.style.top = `${Math.min(Math.max(6, (bounds.y0 + 4) * paneZoom), Math.max(6, pageObj.height * paneZoom - 46))}px`;
+          button.title = `区域${index + 1}を読み上げ`;
+          button.setAttribute('aria-label', `区域${index + 1}を読み上げ`);
+          button.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"></path><path d="M15.5 8.5a5 5 0 0 1 0 7"></path><path d="M19 5a10 10 0 0 1 0 14"></path></svg>';
+          button.addEventListener('pointerdown', event => event.stopPropagation());
+          button.addEventListener('click', event => {
+            event.stopPropagation();
+            const regionIndices = orderedWords
+              .map((word, wordIndex) => word.regionId === region.id ? wordIndex : -1)
+              .filter(wordIndex => wordIndex >= 0);
+            if (regionIndices.length === 0) return;
+            appState.selection = {
+              paneType,
+              pageIdx,
+              startIdx: regionIndices[0],
+              endIdx: regionIndices[regionIndices.length - 1],
+              orderedWords,
+              regionId: region.id,
+              direction: region.direction || appState.direction
+            };
+            updateSelectionTextAndRedraw();
+            speakCurrentSelection();
+          });
+          uiLayer.appendChild(button);
+        });
+      }
+
+      const sel = appState.selection;
       if (!sel || sel.pageIdx !== pageIdx || !sel.orderedWords || sel.orderedWords.length === 0) return;
 
-      const paneZoom = paneType === 'pinned' ? appState.pinnedZoom : appState.primaryZoom;
       const sIdx = Math.min(sel.startIdx, sel.endIdx);
       const eIdx = Math.max(sel.startIdx, sel.endIdx);
       const firstWord = sel.orderedWords[sIdx];
@@ -4090,7 +4152,15 @@
         const row = document.createElement('button');
         row.type = 'button';
         row.className = 'w-full flex items-center justify-between gap-2 bg-slate-50 hover:bg-blue-50 border border-slate-200 rounded-xl px-2.5 py-2 text-left';
-        const timeLabel = formatPageOcrTime(page);
+        let timeLabel;
+        if (typeof page.ocrDurationSec === 'number') {
+          timeLabel = `${page.ocrDurationSec.toFixed(3)}s`;
+        } else if (page.ocrMethod === 'pdf-text' && typeof page.loadDurationSec === 'number') {
+          timeLabel = `読み込み ${page.loadDurationSec.toFixed(3)}s`;
+        } else {
+          const statusLabels = { 'pdf-text': 'PDF文字データ', 'ocr-running': 'OCR中…', queued: '待機中', error: '失敗' };
+          timeLabel = statusLabels[page.ocrMethod] || (page.ocrDone ? '計測なし' : '未実行');
+        }
         const hasMeasuredTime = typeof page.ocrDurationSec === 'number'
           || (page.ocrMethod === 'pdf-text' && typeof page.loadDurationSec === 'number');
         const pageLabel = document.createElement('span');
@@ -4109,20 +4179,6 @@
         });
         list.appendChild(row);
       });
-    }
-
-    function formatPageOcrTime(page) {
-      if (typeof page.ocrDurationSec === 'number') return `${page.ocrDurationSec.toFixed(3)}s`;
-      if (page.ocrMethod === 'pdf-text' && typeof page.loadDurationSec === 'number') {
-        return `読み込み ${page.loadDurationSec.toFixed(3)}s`;
-      }
-      const statusLabels = {
-        'pdf-text': 'PDF文字データ',
-        'ocr-running': 'OCR中…',
-        queued: '待機中',
-        error: '失敗'
-      };
-      return statusLabels[page.ocrMethod] || (page.ocrDone ? '計測なし' : '未実行');
     }
 
     function speakTextFluent(text, overrideRate = null, wordSlice = null, pageIdx = null, selectionSnapshot = null) {
@@ -4731,12 +4787,15 @@
       const chosen = presets[presetKey] || presets.balanced;
       appState.perfConfig.preset = presetKey;
       appState.perfConfig.maxOcrDim = chosen.maxOcrDim;
-      if (customWorkers !== null) {
-        appState.perfConfig.workerCount = customWorkers;
-      }
+      const workerLimit = Math.max(1, appState.perfConfig.maxWorkerCount || 1);
+      const requestedWorkers = customWorkers === null ? appState.perfConfig.workerCount : customWorkers;
+      appState.perfConfig.workerCount = Math.min(workerLimit, Math.max(1, Number(requestedWorkers) || 1));
 
       if ($('perfPresetShortLabel')) $('perfPresetShortLabel').textContent = chosen.shortLabel;
-      if ($('perfWorkerSlider')) $('perfWorkerSlider').value = appState.perfConfig.workerCount;
+      if ($('perfWorkerSlider')) {
+        $('perfWorkerSlider').max = workerLimit;
+        $('perfWorkerSlider').value = appState.perfConfig.workerCount;
+      }
       if ($('perfWorkerCountLabel')) $('perfWorkerCountLabel').textContent = `${appState.perfConfig.workerCount}個`;
 
       document.querySelectorAll('.perf-preset-btn').forEach(btn => {
@@ -4753,7 +4812,8 @@
       const pageCountInput = $('ocrEstimatePageCount');
       const pdfResult = $('pdfOcrEstimate');
       const imageResult = $('imageOcrEstimate');
-      if (!pageCountInput || !pdfResult || !imageResult) return;
+      const maximumResult = $('ocrMaximumSpeedEstimate');
+      if (!pageCountInput || !pdfResult || !imageResult || !maximumResult) return;
 
       const rawPageCount = Number.parseInt(pageCountInput.value, 10);
       const pageCount = Math.min(5000, Math.max(1, Number.isFinite(rawPageCount) ? rawPageCount : 1));
@@ -4763,6 +4823,11 @@
       const ocrBatches = Math.ceil(pageCount / workerCount);
       const pdfSeconds = pageCount * 0.2 + ocrBatches * secondsPerOcrBatch;
       const imageSeconds = pageCount * 0.05 + ocrBatches * secondsPerOcrBatch;
+      const maximumWorkers = Math.min(pageCount, Math.max(1, Number(appState.perfConfig.maxWorkerCount) || 1));
+      const fastestOcrPerBatch = Math.pow(720 / 920, 2);
+      const fastestBatches = Math.ceil(pageCount / maximumWorkers);
+      const fastestPdfSeconds = pageCount * 0.2 + fastestBatches * fastestOcrPerBatch;
+      const fastestImageSeconds = pageCount * 0.05 + fastestBatches * fastestOcrPerBatch;
 
       const formatTime = (seconds) => seconds < 60
         ? `${seconds.toFixed(1)}秒`
@@ -4774,20 +4839,25 @@
 
       pdfResult.textContent = formatEstimate(pdfSeconds, 'ページ');
       imageResult.textContent = formatEstimate(imageSeconds, '枚');
+      const pdfPagesPerMinute = (pageCount / fastestPdfSeconds) * 60;
+      const imagePagesPerMinute = (pageCount / fastestImageSeconds) * 60;
+      maximumResult.textContent = `PDF：約${formatTime(fastestPdfSeconds)}・${pdfPagesPerMinute.toFixed(1)}ページ/分 ／ 画像：約${formatTime(fastestImageSeconds)}・${imagePagesPerMinute.toFixed(1)}枚/分（最大${maximumWorkers}ワーカー・720px）`;
     }
 
     (function initHardwarePerfDefaults() {
       const cores = navigator.hardwareConcurrency || 4;
       const mem = navigator.deviceMemory || 4;
+      const memoryLimit = mem <= 2 ? 1 : mem <= 4 ? 2 : mem <= 8 ? 4 : 6;
+      const maxWorkers = Math.max(1, Math.min(8, cores - 1, memoryLimit));
+      appState.perfConfig.maxWorkerCount = maxWorkers;
+      const initialWorkers = Math.min(maxWorkers, maxWorkers >= 4 ? 3 : maxWorkers);
       if ($('pcSpecInfoText')) {
-        $('pcSpecInfoText').textContent = `この端末の検出値：論理コア ${cores} / メモリ目安 ${mem}GB`;
+        $('pcSpecInfoText').textContent = `検出値：論理コア ${cores} / メモリ目安 ${mem}GB ／ ワーカー上限 ${maxWorkers}個`;
       }
       if (cores <= 2 || mem <= 2) {
         applyPerfPreset('fast', 1);
-      } else if (cores >= 8 && mem >= 8) {
-        applyPerfPreset('balanced', 3);
       } else {
-        applyPerfPreset('balanced', 2);
+        applyPerfPreset('balanced', initialWorkers);
       }
     })();
 
