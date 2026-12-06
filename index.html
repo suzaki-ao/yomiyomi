@@ -4,13 +4,13 @@
   <link rel="icon" type="image/png" href="アイコン.png">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>読み読み v0.19</title>
+  <title>読み読み v0.23</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- PDF.js & jsPDF & Tesseract.js -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@7/dist/tesseract.min.js"></script>
   <!-- UDデジタル教科書体に近い読みやすいGoogle Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -119,7 +119,7 @@
       <div class="flex items-center gap-2 pr-1">
         <img src="./アイコン.png" alt="読み読み" class="w-9 h-9 object-contain rounded-xl shadow-sm">
         <div>
-          <h1 class="font-round font-extrabold text-base sm:text-lg text-slate-800 leading-tight">読み読み <span class="text-[10px] font-bold text-blue-600">v0.19</span></h1>
+          <h1 class="font-round font-extrabold text-base sm:text-lg text-slate-800 leading-tight">読み読み <span class="text-[10px] font-bold text-blue-600">v0.23</span></h1>
           <p class="text-[10px] sm:text-[11px] text-slate-500 hidden xl:block">LD学習・読み上げ＆ノート支援</p>
         </div>
       </div>
@@ -128,14 +128,14 @@
       <label class="cursor-pointer bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white text-xs sm:text-sm font-bold px-3 py-2 rounded-xl transition flex items-center gap-1.5 shadow-sm">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
         <span>ひらく</span>
-        <input type="file" id="fileInputNew" accept="application/pdf,image/*" class="hidden">
+        <input type="file" id="fileInputNew" accept="application/pdf,image/*" multiple class="hidden">
       </label>
 
       <!-- ページ追加（画像/PDF） -->
       <label id="btnAppendFileWrapper" class="hidden cursor-pointer bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs sm:text-sm font-bold px-2.5 py-2 rounded-xl transition items-center gap-1">
         <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
         <span class="hidden sm:inline">ページ追加</span>
-        <input type="file" id="fileInputAppend" accept="application/pdf,image/*" class="hidden">
+        <input type="file" id="fileInputAppend" accept="application/pdf,image/*" multiple class="hidden">
       </label>
 
       <!-- ノート・計算用紙作成ボタン -->
@@ -344,6 +344,13 @@
       <button type="button" data-tint="rgba(187, 247, 208, 0.28)" class="tint-btn px-2.5 py-1 rounded-lg border border-slate-300 bg-green-100 font-bold text-slate-800">みどり</button>
       <button type="button" data-tint="rgba(191, 219, 254, 0.28)" class="tint-btn px-2.5 py-1 rounded-lg border border-slate-300 bg-blue-100 font-bold text-slate-800">みずいろ</button>
       <button type="button" data-tint="rgba(254, 205, 211, 0.28)" class="tint-btn px-2.5 py-1 rounded-lg border border-slate-300 bg-rose-100 font-bold text-slate-800">ピンク</button>
+      <span class="ml-1 font-bold text-purple-950">自由色：</span>
+      <input id="tintColorPicker" type="color" value="#fef08a" class="h-8 w-10 cursor-pointer rounded border border-slate-300 bg-white p-0.5" aria-label="紙の色を選択">
+      <label class="flex items-center gap-0.5 text-[11px] font-bold">R <input id="tintRed" type="number" min="0" max="255" value="254" class="w-12 rounded border border-slate-300 px-1 py-1 font-mono" aria-label="赤 0から255"></label>
+      <label class="flex items-center gap-0.5 text-[11px] font-bold">G <input id="tintGreen" type="number" min="0" max="255" value="240" class="w-12 rounded border border-slate-300 px-1 py-1 font-mono" aria-label="緑 0から255"></label>
+      <label class="flex items-center gap-0.5 text-[11px] font-bold">B <input id="tintBlue" type="number" min="0" max="255" value="138" class="w-12 rounded border border-slate-300 px-1 py-1 font-mono" aria-label="青 0から255"></label>
+      <label class="flex items-center gap-1 text-[11px] font-bold">濃さ <input id="tintOpacity" type="range" min="0" max="60" value="28" class="w-20 accent-purple-600" aria-label="色の濃さ"><span id="tintOpacityLabel" class="w-8 font-mono">28%</span></label>
+      <button id="btnApplyCustomTint" type="button" class="rounded-lg border border-purple-400 bg-white px-2.5 py-1 font-bold text-purple-900 hover:bg-purple-100">色を適用</button>
     </div>
 
     <!-- リーディングルーラー -->
@@ -382,7 +389,7 @@
     <div class="flex items-center gap-2 shrink-0">
       <span id="ocrStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-600/30 border border-emerald-400/50 text-emerald-200 font-bold">
         <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-        <span id="ocrStatusText">解析準備完了</span>
+        <span id="ocrStatusText">IPIocr解析準備完了</span>
       </span>
       <select id="docDirectionSelect" class="bg-slate-700 border border-slate-600 rounded-lg px-2 py-0.5 text-xs font-bold text-white" title="文字の向きを変更して再解析">
         <option value="auto">ページ・領域ごと自動</option>
@@ -448,7 +455,7 @@
             <label class="cursor-pointer bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-4 rounded-2xl shadow-md transition flex flex-col items-center justify-center gap-1.5">
               <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
               <span class="text-sm sm:text-base">PDF・画像をひらく</span>
-              <input type="file" id="fileInputWelcome" accept="application/pdf,image/*" class="hidden">
+              <input type="file" id="fileInputWelcome" accept="application/pdf,image/*" multiple class="hidden">
             </label>
 
             <button id="btnCameraWelcome" type="button" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-4 px-4 rounded-2xl shadow-md transition flex flex-col items-center justify-center gap-1.5">
@@ -1038,7 +1045,7 @@
       <div class="px-5 sm:px-7 py-4 bg-emerald-50 border-b border-emerald-200 flex items-center justify-between shrink-0">
         <div>
           <h2 id="helpPageTitle" class="font-round font-extrabold text-lg sm:text-2xl text-slate-900">📘 使い方・性能ガイド</h2>
-          <p class="text-xs text-slate-600 mt-1">読み読み v0.19</p>
+          <p class="text-xs text-slate-600 mt-1">読み読み v0.23</p>
         </div>
         <button id="btnCloseHelpPage" type="button" class="text-slate-500 hover:text-slate-800 font-bold text-xl px-2" aria-label="ガイドを閉じる">✕</button>
       </div>
@@ -1048,7 +1055,7 @@
           <section class="bg-blue-50 border border-blue-200 rounded-2xl p-4 space-y-2">
             <h3 class="font-round font-extrabold text-blue-950 text-base">1. 読みたい資料を開く</h3>
             <ul class="list-disc pl-5 space-y-1.5">
-              <li>「ひらく」からPDFまたは画像を選びます。カメラ撮影やページ追加も使えます。</li>
+              <li>「ひらく」からPDFまたは画像を複数まとめて選べます。カメラ撮影やページ追加も使えます。</li>
               <li>iPhoneなどのスマートフォンではページ一覧を重ねて開き、ピン止めしたページは画面上部のボタンで切り替えて表示します。</li>
               <li>左のページ一覧にあるごみ箱ボタンで、そのページだけを削除できます。OCR処理中は、読み込み後に削除してください。</li>
               <li>文字認識が終わると、ページ上の文字を範囲選択して読み上げられます。PDFに文字情報が含まれている場合は、認識が早く終わることがあります。</li>
@@ -1073,24 +1080,25 @@
             <ul class="list-disc pl-5 space-y-1.5">
               <li>「文字」ツールでテキストボックスを開き、プリント上をタップして文字を置けます。入力欄横の「音声入力」で日本語の音声を文字にできます。キーボードの <kbd class="rounded border border-violet-300 bg-white px-1.5 py-0.5 font-mono text-xs">Ctrl</kbd> + <kbd class="rounded border border-violet-300 bg-white px-1.5 py-0.5 font-mono text-xs">Alt</kbd> + <kbd class="rounded border border-violet-300 bg-white px-1.5 py-0.5 font-mono text-xs">T</kbd> でも入力欄を開けます。</li>
               <li>「ペン手書き」「数式」ツールや「ノート・計算用紙」も利用できます。完成したページは「保存」からPNGやPDFに書き出せます。</li>
-              <li>「見やすさ補助」では紙の色フィルター、読み取りガイド線、英語音声などを調整できます。</li>
+              <li>「見やすさ補助」では紙の色フィルター、読み取りガイド線、英語音声などを調整できます。色は四角い色選択欄またはRGB各0〜255の数値で指定でき、濃さも変更できます。</li>
             </ul>
           </section>
 
           <section class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-2">
-            <h3 class="font-round font-extrabold text-emerald-950 text-base">4. OCRの速さと画質</h3>
-            <p>右上の「性能」設定で解析モードを選べます。OCR画像の長辺サイズの上限を変えて、速度と読み取りやすさを調整します。区域自動は画像を最大720pxに縮小して1回走査し、枠線候補をまとめて判定するため、旧方式より画素の再走査を抑えています。</p>
+            <h3 class="font-round font-extrabold text-emerald-950 text-base">4. IPIocr（Image Pdf Input OCR）の速さと画質</h3>
+            <p>IPIocr（Image Pdf Input OCR）は、PDF文字抽出、PDF／画像読み込み、画像前処理、OCR、区域整理をつなぐ処理方式です。PDFの埋め込み文字は量とページ上の広がりを確認し、不足が疑われるページは画像から再認識します。スキャンPDFや画像は透明部分を白に合成し、Otsu法で文字のありそうな範囲を見つけます。文字範囲は3px間隔の標本から切り出し、文字部分だけをグレースケール化してOCRへ渡します。PDFページは端末に合わせて2〜3ページずつ描画と文字抽出を並行し、画像は対応ブラウザーで高速デコードします。</p>
+            <p>右上の「性能」設定で解析モードを選べます。OCR画像の長辺サイズの上限を変えて、速度と読み取りやすさを調整します。標準設定は1280pxで、細い文字を残しやすくしています。区域自動は画像を最大720pxに縮小して1回走査し、枠線候補をまとめて判定します。</p>
             <div class="overflow-x-auto">
               <table class="w-full text-left text-xs sm:text-sm border-separate border-spacing-y-1">
                 <tbody>
                   <tr><th class="bg-white rounded-l-lg px-2 py-1.5">⚡ 超高速</th><td class="bg-white rounded-r-lg px-2 py-1.5">720px。処理を軽くしたいとき向け。</td></tr>
-                  <tr><th class="bg-white rounded-l-lg px-2 py-1.5">⚖️ 標準</th><td class="bg-white rounded-r-lg px-2 py-1.5">920px。通常利用の初期設定。</td></tr>
-                  <tr><th class="bg-white rounded-l-lg px-2 py-1.5">🔍 高精細</th><td class="bg-white rounded-r-lg px-2 py-1.5">1280px。小さい文字の認識を優先したいとき向け。</td></tr>
+                  <tr><th class="bg-white rounded-l-lg px-2 py-1.5">⚖️ 標準</th><td class="bg-white rounded-r-lg px-2 py-1.5">1280px。認識精度と速度の初期設定。</td></tr>
+                  <tr><th class="bg-white rounded-l-lg px-2 py-1.5">🔍 高精細</th><td class="bg-white rounded-r-lg px-2 py-1.5">1800px。小さい文字の認識を優先したいとき向け。</td></tr>
                 </tbody>
               </table>
             </div>
             <ul class="list-disc pl-5 space-y-1.5">
-              <li>文字情報を含むPDFは、PDF内の文字方向情報を使ってOCRを省略できる場合があります。スキャン画像だけのPDFや画像は従来どおりOCRします。</li>
+              <li>文字情報が十分にあるPDFは、PDF内の文字と方向情報を使ってOCRを省略します。文字レイヤーが少ないPDF、スキャンPDF、画像はIPIocrの画像認識へ回します。</li>
               <li>高精細にすると細かい文字を認識しやすくなる場合がありますが、解析に時間がかかり、メモリも多く使います。</li>
               <li>「同時並列ワーカー数」は端末のコア数・メモリ目安から1〜最大8個の範囲で設定されます。増やすと複数ページを早く処理できる場合がありますが、メモリや発熱の負荷も増えます。</li>
               <li>「予約・履歴」パネルの「OCR時間」タブで、OCRしたページは処理時間、PDF文字データを使ったページは読み込み時間を、それぞれ0.001秒単位で確認できます。</li>
@@ -1121,7 +1129,7 @@
                 <p class="font-extrabold text-emerald-950">🚀 最高速度（理論値上限）</p>
                 <p id="ocrMaximumSpeedEstimate" class="mt-1 text-xs text-emerald-900">計算中...</p>
               </div>
-              <p class="text-[11px] text-slate-500">目安の計算条件：標準サイズ920pxでOCRを1ページ1秒とする理想モデル。上の2つは選択中の画質設定とワーカー数を反映し、PDFのページ描画は0.2秒/ページ、画像読み込みは0.05秒/ページと仮定しています。最高速度は超高速720pxと端末が許す最大ワーカー数で計算します。実測値ではなく、実際は端末・ページ内容・ブラウザーなどで長くなります。文字情報を含むPDFはOCRを省略して抽出できる場合があり、この見積もりには含めません。</p>
+              <p class="text-[11px] text-slate-500">目安の計算条件：基準サイズ920pxでOCRを1ページ1秒とする理想モデルです。現在の画質設定（標準1280pxなど）とワーカー数に応じて計算し、PDF描画は0.2秒/ページ、画像読み込みは0.05秒/枚と仮定します。最高速度は720px設定と端末が許す最大ワーカー数で計算します。実測値ではなく、端末・ページ内容・ブラウザーなどで変わります。PDF内に十分な文字情報があればOCRを省略できる場合があり、この見積もりには含めません。</p>
             </div>
           </section>
         </div>
@@ -1204,7 +1212,7 @@
       // PC性能プロファイル＆テストモード状態
       perfConfig: {
         preset: 'balanced', // 'fast' | 'balanced' | 'quality'
-        maxOcrDim: 920,
+        maxOcrDim: 1280,
         workerCount: 2,
         maxWorkerCount: 2
       },
@@ -1250,108 +1258,142 @@
     let pendingLoadMode = 'new'; // 'new' | 'append'
     let pendingStartIndex = 0;
 
+    async function loadPdfPageForIpi(pdfDoc, pageNumber) {
+      const pageLoadStartedAt = performance.now();
+      const page = await pdfDoc.getPage(pageNumber);
+      try {
+        const unitViewport = page.getViewport({ scale: 1 });
+        const pdfScale = Math.min(1.75, 2600 / Math.max(unitViewport.width, unitViewport.height));
+        const viewport = page.getViewport({ scale: pdfScale });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(viewport.width);
+        canvas.height = Math.round(viewport.height);
+        const ctx = canvas.getContext('2d', { alpha: false });
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        const textContentPromise = page.getTextContent().catch(() => null);
+        await page.render({ canvasContext: ctx, viewport }).promise;
+
+        let embeddedWords = [];
+        try {
+          const textContent = await textContentPromise;
+          if (!textContent) throw new Error('PDF text extraction unavailable');
+          const rawItems = textContent.items || [];
+          rawItems.forEach(item => {
+            const str = (item.str || '').trim();
+            if (!str) return;
+            const tx = pdfjsLib.Util.transform(viewport.transform, item.transform);
+            const textStyle = textContent.styles && textContent.styles[item.fontName];
+            const isVertical = item.dir === 'ttb' || !!(textStyle && textStyle.vertical);
+            const fontHeight = Math.hypot(tx[2], tx[3]) || Math.hypot(tx[0], tx[1]) || 20;
+            const width = Math.max(8, (item.width || str.length * 8) * pdfScale);
+            const x0 = Math.max(0, Math.round(tx[4]));
+            const y1 = Math.min(canvas.height, Math.round(tx[5]));
+            const glyphWidth = Math.max(4, Math.hypot(tx[0], tx[1]) || fontHeight);
+            const verticalAdvance = Math.max(fontHeight, (item.height || str.length * fontHeight / pdfScale) * pdfScale);
+            const x1 = Math.min(canvas.width, Math.round(x0 + (isVertical ? glyphWidth : width)));
+            const tokens = str.match(/[A-Za-z0-9.,!?'"-]+|[^\sA-Za-z0-9]/g) || [str];
+            const totalLen = Math.max(1, str.length);
+            let charCursor = 0;
+            tokens.forEach(tok => {
+              const idxInStr = str.indexOf(tok, charCursor);
+              const startRatio = (idxInStr >= 0 ? idxInStr : charCursor) / totalLen;
+              const endRatio = Math.min(1, ((idxInStr >= 0 ? idxInStr : charCursor) + tok.length) / totalLen);
+              charCursor = (idxInStr >= 0 ? idxInStr : charCursor) + tok.length;
+              const wx0 = isVertical ? x0 : Math.round(x0 + (x1 - x0) * startRatio);
+              const wx1 = isVertical ? x1 : Math.max(wx0 + 4, Math.round(x0 + (x1 - x0) * endRatio));
+              const wy0 = isVertical
+                ? Math.max(0, Math.round(y1 + verticalAdvance * startRatio))
+                : Math.max(0, Math.round(y1 - fontHeight));
+              const wy1 = isVertical
+                ? Math.min(canvas.height, Math.max(wy0 + 4, Math.round(y1 + verticalAdvance * endRatio)))
+                : y1;
+              embeddedWords.push({
+                text: tok,
+                confidence: 99,
+                pdfDirection: isVertical ? 'vertical' : 'horizontal',
+                bbox: { x0: wx0, y0: wy0, x1: wx1, y1: wy1 }
+              });
+            });
+          });
+        } catch (_) {}
+
+        const embeddedTextChars = embeddedWords.reduce((total, word) => total + word.text.length, 0);
+        const embeddedTextBoxArea = embeddedWords.reduce((total, word) => total
+          + Math.max(0, word.bbox.x1 - word.bbox.x0) * Math.max(0, word.bbox.y1 - word.bbox.y0), 0);
+        const embeddedCoverage = embeddedTextBoxArea / Math.max(1, canvas.width * canvas.height);
+        const hasEmbeddedText = embeddedWords.length >= 3;
+        const hasRichEmbeddedText = embeddedWords.length >= 24
+          && embeddedTextChars >= 80
+          && embeddedCoverage >= 0.008;
+        return {
+          id: generateId(),
+          baseCanvas: canvas,
+          inkStrokes: [],
+          width: canvas.width,
+          height: canvas.height,
+          ocrWords: hasEmbeddedText ? embeddedWords : [],
+          ocrDone: hasEmbeddedText,
+          isEmbeddedPdfText: hasEmbeddedText,
+          hasRichEmbeddedText,
+          loadDurationSec: Math.max(0, (performance.now() - pageLoadStartedAt) / 1000),
+          pinned: false,
+          annotations: []
+        };
+      } finally {
+        page.cleanup();
+      }
+    }
+
     async function handleFilesSelected(files, mode = 'new') {
       if (!files || files.length === 0) return;
-      const file = files[0];
+      const selectedFiles = Array.from(files);
 
       try {
-        showToast('ファイルを読み込んでいます...');
+        showToast(`IPIocr: ${selectedFiles.length}個のPDF／画像を読み込んでいます`);
         const newPages = [];
 
-        if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
-          const arrayBuffer = await file.arrayBuffer();
-          const pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-          for (let p = 1; p <= pdfDoc.numPages; p++) {
-            const pageLoadStartedAt = performance.now();
-            const page = await pdfDoc.getPage(p);
-            const viewport = page.getViewport({ scale: 1.75 });
-            const canvas = document.createElement('canvas');
-            canvas.width = Math.round(viewport.width);
-            canvas.height = Math.round(viewport.height);
-            const ctx = canvas.getContext('2d', { willReadFrequently: true });
-            await page.render({ canvasContext: ctx, viewport }).promise;
-
-            // PDF埋め込みテキストの高速直接抽出（テキストPDFならOCR待ち時間0秒で即座に完了）
-            let embeddedWords = [];
+        for (let fileIndex = 0; fileIndex < selectedFiles.length; fileIndex++) {
+          const file = selectedFiles[fileIndex];
+          showToast(`IPIocr ${fileIndex + 1}/${selectedFiles.length}: ${file.name}`);
+          if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+            const arrayBuffer = await file.arrayBuffer();
+            const pdfLoadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
             try {
-              const textContent = await page.getTextContent();
-              const rawItems = textContent.items || [];
-              rawItems.forEach(item => {
-                const str = (item.str || '').trim();
-                if (!str) return;
-                const tx = pdfjsLib.Util.transform(viewport.transform, item.transform);
-                const textStyle = textContent.styles && textContent.styles[item.fontName];
-                const isVertical = item.dir === 'ttb' || !!(textStyle && textStyle.vertical);
-                const fontHeight = Math.hypot(tx[2], tx[3]) || Math.hypot(tx[0], tx[1]) || 20;
-                const width = Math.max(8, (item.width || str.length * 8) * 1.75);
-                const x0 = Math.max(0, Math.round(tx[4]));
-                const y1 = Math.min(canvas.height, Math.round(tx[5]));
-                // PDF.js の縦書きアイテムは width がほぼ0で、height が文字送り量を持つ。
-                const glyphWidth = Math.max(4, Math.hypot(tx[0], tx[1]) || fontHeight);
-                const verticalAdvance = Math.max(fontHeight, (item.height || str.length * fontHeight / 1.75) * 1.75);
-                const x1 = Math.min(canvas.width, Math.round(x0 + (isVertical ? glyphWidth : width)));
-
-                // 単語・文字単位に分割してiPad風ハンドルや黄色ハイライトが細かく追従できるようにする
-                const tokens = str.match(/[A-Za-z0-9.,!?'"-]+|[^\sA-Za-z0-9]/g) || [str];
-                const totalLen = Math.max(1, str.length);
-                let charCursor = 0;
-                tokens.forEach(tok => {
-                  const idxInStr = str.indexOf(tok, charCursor);
-                  const startRatio = (idxInStr >= 0 ? idxInStr : charCursor) / totalLen;
-                  const endRatio = Math.min(1, ((idxInStr >= 0 ? idxInStr : charCursor) + tok.length) / totalLen);
-                  charCursor = (idxInStr >= 0 ? idxInStr : charCursor) + tok.length;
-
-                  const wx0 = isVertical ? x0 : Math.round(x0 + (x1 - x0) * startRatio);
-                  const wx1 = isVertical ? x1 : Math.max(wx0 + 4, Math.round(x0 + (x1 - x0) * endRatio));
-                  const wy0 = isVertical
-                    ? Math.max(0, Math.round(y1 + verticalAdvance * startRatio))
-                    : Math.max(0, Math.round(y1 - fontHeight));
-                  const wy1 = isVertical
-                    ? Math.min(canvas.height, Math.max(wy0 + 4, Math.round(y1 + verticalAdvance * endRatio)))
-                    : y1;
-                  embeddedWords.push({
-                    text: tok,
-                    confidence: 99,
-                    pdfDirection: isVertical ? 'vertical' : 'horizontal',
-                    bbox: { x0: wx0, y0: wy0, x1: wx1, y1: wy1 }
-                  });
-                });
-              });
-            } catch (_) {}
-
-            const hasEmbeddedText = embeddedWords.length >= 3;
-            const hasRichEmbeddedText = embeddedWords.length >= 12;
-            const loadDurationSec = Math.max(0, (performance.now() - pageLoadStartedAt) / 1000);
+              const pdfDoc = await pdfLoadingTask.promise;
+              const pageConcurrency = Math.min(3, Math.max(1, Math.floor((navigator.hardwareConcurrency || 4) / 4) + 1));
+              for (let firstPage = 1; firstPage <= pdfDoc.numPages; firstPage += pageConcurrency) {
+                const lastPage = Math.min(pdfDoc.numPages, firstPage + pageConcurrency - 1);
+                const batch = await Promise.all(Array.from(
+                  { length: lastPage - firstPage + 1 },
+                  (_, offset) => loadPdfPageForIpi(pdfDoc, firstPage + offset)
+                ));
+                newPages.push(...batch);
+                showToast(`IPIocr PDF読込中 ${Math.min(lastPage, pdfDoc.numPages)}/${pdfDoc.numPages}ページ`);
+              }
+            } finally {
+              await pdfLoadingTask.destroy();
+            }
+          } else if (file.type.startsWith('image/')) {
+            const canvas = await imageFileToCanvas(file);
             newPages.push({
               id: generateId(),
               baseCanvas: canvas,
               inkStrokes: [],
               width: canvas.width,
               height: canvas.height,
-              ocrWords: hasEmbeddedText ? embeddedWords : [],
-              ocrDone: hasEmbeddedText,
-              isEmbeddedPdfText: hasEmbeddedText,
-              hasRichEmbeddedText,
-              loadDurationSec,
+              ocrWords: [],
+              ocrDone: false,
               pinned: false,
               annotations: []
             });
+          } else {
+            showToast(`${file.name}はPDF・画像ではないため読み飛ばしました`);
+            continue;
           }
-        } else if (file.type.startsWith('image/')) {
-          const canvas = await imageFileToCanvas(file);
-          newPages.push({
-            id: generateId(),
-            baseCanvas: canvas,
-            inkStrokes: [],
-            width: canvas.width,
-            height: canvas.height,
-            ocrWords: [],
-            ocrDone: false,
-            pinned: false,
-            annotations: []
-          });
-        } else {
-          showToast('PDF または画像ファイルを選択してください');
+        }
+        if (newPages.length === 0) {
+          showToast('読み込めるPDFまたは画像がありませんでした');
           return;
         }
 
@@ -1387,22 +1429,38 @@
       return new Promise((resolve, reject) => {
         const url = URL.createObjectURL(fileOrBlob);
         const img = new Image();
-        img.onload = () => {
+        const drawImage = (source, sourceWidth, sourceHeight, releaseSource = null) => {
           const maxDim = 1800;
-          let w = img.naturalWidth;
-          let h = img.naturalHeight;
-          if (w > maxDim || h > maxDim) {
-            const scale = maxDim / Math.max(w, h);
-            w = Math.round(w * scale);
-            h = Math.round(h * scale);
-          }
+          const scale = Math.min(1, maxDim / Math.max(sourceWidth, sourceHeight));
+          const w = Math.max(1, Math.round(sourceWidth * scale));
+          const h = Math.max(1, Math.round(sourceHeight * scale));
           const canvas = document.createElement('canvas');
           canvas.width = w;
           canvas.height = h;
-          const ctx = canvas.getContext('2d', { willReadFrequently: true });
-          ctx.drawImage(img, 0, 0, w, h);
+          const ctx = canvas.getContext('2d', { alpha: false });
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(source, 0, 0, w, h);
+          releaseSource?.();
           URL.revokeObjectURL(url);
           resolve(canvas);
+        };
+
+        if (typeof createImageBitmap === 'function') {
+          createImageBitmap(fileOrBlob).then(bitmap => {
+            drawImage(bitmap, bitmap.width, bitmap.height, () => bitmap.close());
+          }).catch(() => {
+            img.src = url;
+          });
+          img.onload = () => drawImage(img, img.naturalWidth, img.naturalHeight);
+          img.onerror = (e) => {
+            URL.revokeObjectURL(url);
+            reject(e);
+          };
+          return;
+        }
+        img.onload = () => {
+          drawImage(img, img.naturalWidth, img.naturalHeight);
         };
         img.onerror = (e) => {
           URL.revokeObjectURL(url);
@@ -1647,7 +1705,7 @@
 
     /**
      * =========================================================================
-     * 2. 全ページ一括高速OCRエンジン（日英バイリンガル対応＆縦横自動判定）
+     * 2. IPIocr 全ページ一括処理（日英対応・縦横判定・PDF文字抽出）
      * =========================================================================
      */
     function updateOcrStatus(text, isBusy = false) {
@@ -1660,60 +1718,92 @@
       }
     }
 
-    function createPreprocessedCanvas(srcCanvas) {
-      // 性能パネル設定に応じた最適解像度で縮小＆高速2値化・余白自動クロップ
+    function prepareIpiOcrCanvas(srcCanvas) {
+      // IPIocr前処理：粗い画素サンプルで余白を切り、文字領域だけをグレースケール化する。
       const maxOcrDim = (appState.perfConfig && appState.perfConfig.maxOcrDim) || 920;
       const scale = Math.min(1, maxOcrDim / Math.max(srcCanvas.width, srcCanvas.height));
       const tmp = document.createElement('canvas');
-      tmp.width = Math.round(srcCanvas.width * scale);
-      tmp.height = Math.round(srcCanvas.height * scale);
-      const tctx = tmp.getContext('2d', { willReadFrequently: true });
+      tmp.width = Math.max(1, Math.round(srcCanvas.width * scale));
+      tmp.height = Math.max(1, Math.round(srcCanvas.height * scale));
+      const tctx = tmp.getContext('2d', { willReadFrequently: true, alpha: false });
       tctx.drawImage(srcCanvas, 0, 0, tmp.width, tmp.height);
 
-      const imgData = tctx.getImageData(0, 0, tmp.width, tmp.height);
-      const d = imgData.data;
       const w = tmp.width;
       const h = tmp.height;
-      let minX = w, minY = h, maxX = 0, maxY = 0;
-
-      // 高速輝度サンプルから二値化しきい値を自動算出（暗い写真や影付きプリントにも強い）
-      let lumSum = 0;
+      // 全画素ではなく3px間隔で標本化し、前処理に使うCPU時間を抑える。
+      const grayHistogram = new Uint32Array(256);
       let sampleCount = 0;
-      for (let i = 0; i < d.length; i += 64) {
-        lumSum += (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
-        sampleCount++;
+      let samplePixels = tctx.getImageData(0, 0, w, h).data;
+      for (let y = 0; y < h; y += 3) {
+        for (let x = 0; x < w; x += 3) {
+          const i = (y * w + x) * 4;
+          const alpha = samplePixels[i + 3] / 255;
+          const luminance = (samplePixels[i] * 77 + samplePixels[i + 1] * 150 + samplePixels[i + 2] * 29) >> 8;
+          const gray = Math.round(luminance * alpha + 255 * (1 - alpha));
+          grayHistogram[gray]++;
+          sampleCount++;
+        }
       }
-      const avgLum = sampleCount > 0 ? lumSum / sampleCount : 200;
-      const threshold = Math.max(95, Math.min(185, avgLum * 0.78));
+      let totalGray = 0;
+      for (let gray = 0; gray < 256; gray++) totalGray += gray * grayHistogram[gray];
+      let backgroundWeight = 0;
+      let backgroundGray = 0;
+      let maxVariance = -1;
+      let otsuThreshold = 160;
+      for (let gray = 0; gray < 256; gray++) {
+        backgroundWeight += grayHistogram[gray];
+        if (backgroundWeight === 0) continue;
+        const foregroundWeight = sampleCount - backgroundWeight;
+        if (foregroundWeight === 0) break;
+        backgroundGray += gray * grayHistogram[gray];
+        const meanBackground = backgroundGray / backgroundWeight;
+        const meanForeground = (totalGray - backgroundGray) / foregroundWeight;
+        const variance = backgroundWeight * foregroundWeight * Math.pow(meanBackground - meanForeground, 2);
+        if (variance > maxVariance) {
+          maxVariance = variance;
+          otsuThreshold = gray;
+        }
+      }
+      const cropThreshold = Math.max(48, Math.min(248, otsuThreshold + 18));
 
-      for (let y = 0; y < h; y++) {
-        const rowOffset = y * w * 4;
-        for (let x = 0; x < w; x++) {
-          const i = rowOffset + x * 4;
-          const gray = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
-          const bin = gray < threshold ? 0 : 255;
-          d[i] = d[i + 1] = d[i + 2] = bin;
-          if (bin === 0) {
+      let minX = w, minY = h, maxX = -1, maxY = -1;
+      for (let y = 0; y < h; y += 3) {
+        for (let x = 0; x < w; x += 3) {
+          const i = (y * w + x) * 4;
+          const alpha = samplePixels[i + 3] / 255;
+          const luminance = (samplePixels[i] * 77 + samplePixels[i + 1] * 150 + samplePixels[i + 2] * 29) >> 8;
+          const gray = Math.round(luminance * alpha + 255 * (1 - alpha));
+          if (gray < cropThreshold) {
             if (x < minX) minX = x;
-            if (x > maxX) maxX = x;
             if (y < minY) minY = y;
-            if (y > maxY) maxY = y;
+            if (x + 2 > maxX) maxX = Math.min(w - 1, x + 2);
+            if (y + 2 > maxY) maxY = Math.min(h - 1, y + 2);
           }
         }
       }
-      tctx.putImageData(imgData, 0, 0);
 
-      // 文字領域が見つかった場合は余白を切り抜いた最小キャンバスだけを渡してOCR時間を大幅短縮
-      if (maxX > minX && maxY > minY) {
-        const pad = 12;
+      samplePixels = null;
+      if (maxX >= minX && maxY >= minY) {
+        const pad = 16;
         const cx = Math.max(0, minX - pad);
         const cy = Math.max(0, minY - pad);
-        const cw = Math.min(w - cx, (maxX - minX) + pad * 2);
-        const ch = Math.min(h - cy, (maxY - minY) + pad * 2);
+        const cw = Math.min(w - cx, maxX - minX + pad * 2 + 1);
+        const ch = Math.min(h - cy, maxY - minY + pad * 2 + 1);
+        const imageData = tctx.getImageData(cx, cy, cw, ch);
+        const pixels = imageData.data;
+        for (let i = 0; i < pixels.length; i += 4) {
+          const alpha = pixels[i + 3] / 255;
+          const luminance = (pixels[i] * 77 + pixels[i + 1] * 150 + pixels[i + 2] * 29) >> 8;
+          const gray = Math.round(luminance * alpha + 255 * (1 - alpha));
+          // 色を捨てるだけで二値化はせず、薄い文字やアンチエイリアスを残す。
+          pixels[i] = pixels[i + 1] = pixels[i + 2] = gray;
+          pixels[i + 3] = 255;
+        }
+        tctx.putImageData(imageData, cx, cy);
         const cropped = document.createElement('canvas');
         cropped.width = cw;
         cropped.height = ch;
-        cropped.getContext('2d').drawImage(tmp, cx, cy, cw, ch, 0, 0, cw, ch);
+        cropped.getContext('2d', { alpha: false }).drawImage(tmp, cx, cy, cw, ch, 0, 0, cw, ch);
         cropped._ocrScale = scale;
         cropped._cropOffsetX = cx;
         cropped._cropOffsetY = cy;
@@ -2007,6 +2097,36 @@
       return regions;
     }
 
+    function extractOcrWords(data, fallbackWidth, fallbackHeight) {
+      const wordsFromBlocks = [];
+      const collectWords = nodes => {
+        if (Array.isArray(nodes)) {
+          nodes.forEach(collectWords);
+          return;
+        }
+        if (!nodes || typeof nodes !== 'object') return;
+        if (Array.isArray(nodes.words) && nodes.words.length > 0) {
+          wordsFromBlocks.push(...nodes.words);
+          return;
+        }
+        const children = ['paragraphs', 'lines', 'blocks']
+          .map(key => nodes[key])
+          .find(value => Array.isArray(value) && value.length > 0);
+        if (children) collectWords(children);
+      };
+      collectWords(data.blocks || []);
+
+      const words = Array.isArray(data.words) && data.words.length > 0
+        ? data.words
+        : wordsFromBlocks;
+      if (words.length > 0 || !data.text || !data.text.trim()) return words;
+      return [{
+        text: data.text.trim(),
+        confidence: data.confidence || 0,
+        bbox: { x0: 0, y0: 0, x1: fallbackWidth, y1: fallbackHeight }
+      }];
+    }
+
     async function getOrCreateOcrWorkerPool(langPack, desiredCount) {
       const pool = appState.cachedWorkerPool;
       const model = appState.perfConfig.preset === 'fast' ? 'fast' : 'default';
@@ -2026,7 +2146,9 @@
           const worker = await Tesseract.createWorker(langPack, 1, workerOptions);
           try {
             await worker.setParameters({
-              tessedit_pageseg_mode: langPack === 'jpn+jpn_vert+eng' ? '3' : langPack.includes('vert') ? '5' : '6',
+              // 横書きは段組・枠のあるページも想定して自動レイアウトを使う。
+              tessedit_pageseg_mode: langPack === 'jpn_vert+eng' ? '5' : '3',
+              preserve_interword_spaces: '1',
               tessjs_create_hocr: '0',
               tessjs_create_tsv: '0',
               tessjs_create_box: '0',
@@ -2057,7 +2179,7 @@
       for (let i = startIndex; i < totalPages; i++) {
         const p = appState.pages[i];
         // 埋め込み文字があるPDFはOCRせず、PDFの文字方向・位置情報で高速にレイアウトする。
-        const canUseEmbeddedText = p.isEmbeddedPdfText && (appState.direction !== 'auto' || p.hasRichEmbeddedText);
+        const canUseEmbeddedText = p.isEmbeddedPdfText && p.hasRichEmbeddedText;
         if (!forceReOcr && canUseEmbeddedText && p.ocrDone && p.ocrWords.length > 0) {
           p.ocrMethod = 'pdf-text';
           p.ocrDurationSec = null;
@@ -2075,7 +2197,7 @@
       renderPageOcrTimes();
 
       if (pagesNeedingOcr.length === 0) {
-        updateOcrStatus(`全${totalPages}ページ高速解析完了（瞬時抽出）`, false);
+          updateOcrStatus(`IPIocr：全${totalPages}ページの解析完了（文字データ抽出）`, false);
         if (appState.autoRegionDetection) {
           const regionCount = appState.pages.slice(startIndex).reduce((sum, page) => sum + (page.ocrRegions || []).length, 0);
           showToast(`${regionCount}個の文章区域を自動判定しました`);
@@ -2087,7 +2209,7 @@
         ? 'jpn_vert+eng'
         : appState.direction === 'auto' ? 'jpn+jpn_vert+eng' : 'jpn+eng';
       const alreadyDoneCount = (totalPages - startIndex) - pagesNeedingOcr.length;
-      updateOcrStatus(`超高速OCR解析中... (${alreadyDoneCount}/${totalPages - startIndex})`, true);
+      updateOcrStatus(`IPIocr解析中... (${alreadyDoneCount}/${totalPages - startIndex})`, true);
 
       try {
         // 性能パネル設定の並列ワーカー数を使用
@@ -2120,39 +2242,48 @@
             const pageOcrStartedAt = performance.now();
             pageObj.ocrMethod = 'ocr-running';
             renderPageOcrTimes();
-            const preCanvas = createPreprocessedCanvas(pageObj.baseCanvas);
-            const invScale = 1 / (preCanvas._ocrScale || 1);
-            const offX = preCanvas._cropOffsetX || 0;
-            const offY = preCanvas._cropOffsetY || 0;
+            try {
+              const preCanvas = prepareIpiOcrCanvas(pageObj.baseCanvas);
+              const invScale = 1 / (preCanvas._ocrScale || 1);
+              const offX = preCanvas._cropOffsetX || 0;
+              const offY = preCanvas._cropOffsetY || 0;
+              const result = await worker.recognize(preCanvas, {}, { text: true, blocks: true, hocr: false, tsv: false });
+              if (currentQueue !== appState.ocrQueueId) break;
 
-            const result = await worker.recognize(preCanvas, {}, { text: false, blocks: true, hocr: false, tsv: false });
-            const pageOcrDurationSec = Math.max(0, (performance.now() - pageOcrStartedAt) / 1000);
-            if (currentQueue !== appState.ocrQueueId) break;
+              const rawWords = extractOcrWords(result.data || {}, preCanvas.width, preCanvas.height);
+              const words = rawWords.map(word => {
+                const text = (word && word.text || '').trim();
+                const bbox = word && word.bbox;
+                if (!text || !bbox) return null;
+                return {
+                  text,
+                  confidence: Number.isFinite(Number(word.confidence)) ? Number(word.confidence) : 0,
+                  bbox: {
+                    x0: Math.round((bbox.x0 + offX) * invScale),
+                    y0: Math.round((bbox.y0 + offY) * invScale),
+                    x1: Math.round((bbox.x1 + offX) * invScale),
+                    y1: Math.round((bbox.y1 + offY) * invScale)
+                  }
+                };
+              }).filter(word => word && word.bbox.x1 > word.bbox.x0 && word.bbox.y1 > word.bbox.y0);
 
-            const words = (result.data.words || [])
-              .map(w => ({
-                text: (w.text || '').trim(),
-                confidence: w.confidence || 0,
-                bbox: {
-                  x0: Math.round((w.bbox.x0 + offX) * invScale),
-                  y0: Math.round((w.bbox.y0 + offY) * invScale),
-                  x1: Math.round((w.bbox.x1 + offX) * invScale),
-                  y1: Math.round((w.bbox.y1 + offY) * invScale)
-                }
-              }))
-              .filter(w => w.text.length > 0 && w.confidence > 25);
-
-            pageObj.ocrWords = words;
-            analyzePageLayout(pageObj);
-            pageObj.ocrDurationSec = pageOcrDurationSec;
-            pageObj.ocrMethod = 'ocr';
-            pageObj.ocrDone = true;
-            completedCount++;
-            updateOcrStatus(`超高速OCR解析中... (${completedCount}/${targetTotal}ページ)`, true);
-
-            if (pageIdx === appState.currentPageIndex || pageIdx === appState.pinnedPageIndex) {
-              renderAllViews();
+              pageObj.ocrWords = words;
+              analyzePageLayout(pageObj);
+              pageObj.ocrDurationSec = Math.max(0, (performance.now() - pageOcrStartedAt) / 1000);
+              pageObj.ocrMethod = 'ocr';
+              pageObj.ocrDone = true;
+            } catch (error) {
+              if (currentQueue !== appState.ocrQueueId) break;
+              console.error(`IPIocr page ${pageIdx + 1} failed`, error);
+              pageObj.ocrWords = [];
+              pageObj.ocrRegions = [];
+              pageObj.ocrDurationSec = Math.max(0, (performance.now() - pageOcrStartedAt) / 1000);
+              pageObj.ocrMethod = 'error';
+              pageObj.ocrDone = false;
             }
+            completedCount++;
+            updateOcrStatus(`IPIocr解析中... (${completedCount}/${targetTotal}ページ)`, true);
+            if (pageIdx === appState.currentPageIndex || pageIdx === appState.pinnedPageIndex) renderAllViews();
             renderSidebarThumbnails();
             renderPageOcrTimes();
           }
@@ -2161,7 +2292,11 @@
         await Promise.all(workers.map(w => runWorkerLoop(w)));
 
         if (currentQueue === appState.ocrQueueId) {
-          updateOcrStatus(`全${totalPages}ページ高速解析完了`, false);
+          const failedCount = pagesNeedingOcr.filter(index => appState.pages[index]?.ocrMethod === 'error').length;
+          updateOcrStatus(failedCount
+            ? `IPIocr：${failedCount}ページでOCRに失敗しました`
+            : `IPIocr：全${totalPages}ページの解析完了`, false);
+          if (failedCount) showToast(`${failedCount}ページのOCRに失敗しました。該当ページを再解析してください`);
           if (appState.autoRegionDetection) {
             const regionCount = appState.pages.slice(startIndex).reduce((sum, page) => sum + (page.ocrRegions || []).length, 0);
             showToast(`${regionCount}個の文章区域を自動判定しました`);
@@ -2174,7 +2309,7 @@
         });
         renderPageOcrTimes();
         if (currentQueue === appState.ocrQueueId) {
-          updateOcrStatus('OCR解析完了（一部制限あり）', false);
+          updateOcrStatus('IPIocr解析完了（一部制限あり）', false);
         }
       }
     }
@@ -3811,14 +3946,64 @@
     document.querySelectorAll('.tint-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         appState.tintColor = btn.dataset.tint;
+        const colorParts = btn.dataset.tint.match(/rgba?\((\d+),\s*(\d+),\s*(\d+),?\s*([\d.]*)\)/);
+        if (colorParts) {
+          const picker = $('tintColorPicker');
+          const red = $('tintRed');
+          const green = $('tintGreen');
+          const blue = $('tintBlue');
+          const rgb = colorParts.slice(1, 4).map(Number);
+          red.value = rgb[0];
+          green.value = rgb[1];
+          blue.value = rgb[2];
+          picker.value = `#${rgb.map(value => value.toString(16).padStart(2, '0')).join('')}`;
+          $('tintOpacity').value = Math.round((Number(colorParts[4]) || 0) * 100);
+        } else if (btn.dataset.tint === 'none') {
+          $('tintOpacity').value = 0;
+        }
+        $('tintOpacityLabel').textContent = `${$('tintOpacity').value}%`;
         document.querySelectorAll('.tint-btn').forEach(b => {
           b.classList.remove('border-2', 'border-purple-600');
           b.classList.add('border', 'border-slate-300');
         });
+        $('btnApplyCustomTint').classList.remove('border-2', 'border-purple-600');
+        $('btnApplyCustomTint').classList.add('border', 'border-purple-400');
         btn.classList.remove('border', 'border-slate-300');
         btn.classList.add('border-2', 'border-purple-600');
         renderAllViews();
       });
+    });
+
+    $('tintColorPicker').addEventListener('input', event => {
+      const [red, green, blue] = event.currentTarget.value.match(/[0-9a-f]{2}/gi).map(value => parseInt(value, 16));
+      $('tintRed').value = red;
+      $('tintGreen').value = green;
+      $('tintBlue').value = blue;
+    });
+    ['tintRed', 'tintGreen', 'tintBlue'].forEach(id => {
+      $(id).addEventListener('input', () => {
+        const rgb = ['tintRed', 'tintGreen', 'tintBlue'].map(channelId => {
+          const value = $(channelId).value;
+          return Math.max(0, Math.min(255, Number.isFinite(Number(value)) ? Number(value) : 0));
+        });
+        $('tintColorPicker').value = `#${rgb.map(value => Math.round(value).toString(16).padStart(2, '0')).join('')}`;
+      });
+    });
+    $('tintOpacity').addEventListener('input', event => {
+      $('tintOpacityLabel').textContent = `${event.currentTarget.value}%`;
+    });
+    $('btnApplyCustomTint').addEventListener('click', () => {
+      const rgb = ['tintRed', 'tintGreen', 'tintBlue'].map(id => Math.round(Math.max(0, Math.min(255, Number($(id).value) || 0))));
+      ['tintRed', 'tintGreen', 'tintBlue'].forEach((id, index) => { $(id).value = rgb[index]; });
+      const opacity = Math.max(0, Math.min(60, Number($('tintOpacity').value) || 0)) / 100;
+      appState.tintColor = opacity === 0 ? 'none' : `rgba(${rgb.join(', ')}, ${opacity.toFixed(2)})`;
+      document.querySelectorAll('.tint-btn').forEach(btn => {
+        btn.classList.remove('border-2', 'border-purple-600');
+        btn.classList.add('border', 'border-slate-300');
+      });
+      $('btnApplyCustomTint').classList.remove('border', 'border-purple-400');
+      $('btnApplyCustomTint').classList.add('border-2', 'border-purple-600');
+      renderAllViews();
     });
 
     document.querySelectorAll('.ruler-btn').forEach(btn => {
@@ -4801,8 +4986,8 @@
     function applyPerfPreset(presetKey, customWorkers = null) {
       const presets = {
         fast: { maxOcrDim: 720, shortLabel: '性能:超高速' },
-        balanced: { maxOcrDim: 920, shortLabel: '性能:標準' },
-        quality: { maxOcrDim: 1280, shortLabel: '性能:高精細' }
+        balanced: { maxOcrDim: 1280, shortLabel: '性能:標準' },
+        quality: { maxOcrDim: 1800, shortLabel: '性能:高精細' }
       };
       const chosen = presets[presetKey] || presets.balanced;
       appState.perfConfig.preset = presetKey;
@@ -5003,3 +5188,4 @@
   </script>
 </body>
 </html>
+
