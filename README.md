@@ -6,6 +6,8 @@
 > 現在アプリv0.42は配信していませんおそらくv0.50あたりでアプリ化すると思います。(.exe)
 ****
 # 読み読み以外のao作のおすすめアプリなどはこちら
+- ao-allsite
+> https://suzaki-ao.github.io/ao-allsite/
 - midi-player
 > https://github.com/suzaki-ao/midi-player
 - tenten-editor
