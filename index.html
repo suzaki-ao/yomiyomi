@@ -9,7 +9,7 @@ P.getItem=function(k){return this===ls&&m.has(String(k))?m.get(String(k)):g.call
 P.setItem=function(k,v){if(this!==ls)return s.call(this,k,v);try{s.call(this,k,v);m.delete(String(k))}catch(e){m.set(String(k),String(v))}};
 P.removeItem=function(k){if(this===ls)m.delete(String(k));r.call(this,k)}}catch(e){}})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>読み読み v0.62</title>
+<title>読み読み v0.64</title>
 <link rel="preconnect" href="https://cdnjs.cloudflare.com">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -1230,6 +1230,12 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = window.__LOCAL ? 'vendor/pdf.worker.min
 try { pdfjsLib.setVerbosityLevel?.(0); } catch (e) {}
 }
 
+// file:// では pdf.js 内部の Worker 起動が失敗し画面側の代替処理になるため、Worker を直接作って渡す
+let yyNoPort = false;
+function yyPdfWorker() {
+if (!yyNoPort) try { const w = new Worker(pdfjsLib.GlobalWorkerOptions.workerSrc); w.addEventListener('error', () => { yyNoPort = true; pdfWorker = null; }); return new pdfjsLib.PDFWorker({ port: w }); } catch (e) {}
+return new pdfjsLib.PDFWorker();
+}
 const $ = (id) => document.getElementById(id);
 const clock = window.yomiClock ? () => window.yomiClock() : () => window.performance.now();
 const CLOCK_RES = (() => { let m = Infinity; for (let i = 0; i < 5; i++) { const a = clock(); let b = a; while (b === a) b = clock(); m = Math.min(m, b - a); } return m; })();
@@ -1240,7 +1246,7 @@ return `${+(ms * k).toPrecision(4)}${u}`;
 const fmtTime = ms => ms < CLOCK_RES ? `<${unitText(CLOCK_RES)}` : unitText(ms);
 const total = { load: 0, ocr: 0 };
 const totalText = () => `総合処理時間 ${fmtTime(total.load + total.ocr)}（読み込み ${fmtTime(total.load)}＋OCR ${total.ocr ? fmtTime(total.ocr) : 'なし'}）`;
-const VER = 'v0.62';
+const VER = 'v0.64';
 const BENCH_ITEMS = [
 ['open', 'ファイルを開く（全体）'], ['textExtract', 'PDF文字抽出 1ページ'], ['pageRender', 'ページ描画 1ページ'],
 ['layout', '区域・レイアウト解析 1ページ'], ['ocrPage', 'OCR 1ページ'], ['slidePage', 'スライドOCR 1ページ'],
@@ -1506,7 +1512,7 @@ canvas.dataset.ready = '1';
 */
 const UH_RUN = new Uint8Array(128);
 for (let i = 33; i < 127; i++) if (/[A-Za-z0-9.,!?'"-]/.test(String.fromCharCode(i))) UH_RUN[i] = 1;
-setTimeout(() => { try { pdfWorker = pdfWorker || new pdfjsLib.PDFWorker(); } catch (e) {} }, 600);
+setTimeout(() => { try { pdfWorker = pdfWorker || yyPdfWorker(); } catch (e) {} }, 600);
 function uhsplPush(words, tok, sr, er, x0, x1, y1, fh, adv, vert, H) {
 const wx0 = vert ? x0 : Math.round(x0 + (x1 - x0) * sr);
 const wx1 = vert ? x1 : Math.max(wx0 + 4, Math.round(x0 + (x1 - x0) * er));
@@ -1552,6 +1558,7 @@ return { words, ud };
 async function uhsplExtract(doc, n, helper) {
 const t0 = clock();
 const page = await doc.getPage(n);
+const t1 = clock(); self.yyProbe?.('pdf.getPage', t1 - t0);
 const u = page.getViewport({ scale: 1 });
 const scale = Math.min(1.75, 2600 / Math.max(u.width, u.height));
 const vp = page.getViewport({ scale });
@@ -1559,6 +1566,7 @@ const W = Math.round(vp.width), H = Math.round(vp.height);
 let words = [], ud = [];
 try {
 const tc = await page.getTextContent();
+self.yyProbe?.('pdf.textContent', clock() - t1);
 ({ words, ud } = uhsplWords(tc.items || [], tc.styles, vp.transform, scale, W, H));
 } catch (_) {}
 if (helper) page.cleanup();
@@ -1646,22 +1654,22 @@ if (this.began) return;
 this.began = clock();
 const pm = localStorage.getItem('yomiyomi-pdfModel');
 for (let i = UH_TURBO[pm] ? UH_TURBO[pm][1] : pm === 'suzume' ? 2 : 4; i > 0; i--) this.lane(this.doc, false);
-if ((pm === 'arashi' || pm === 'max' || UH_TURBO[pm]) && this.helperWanted) { this.helpAsked = true; this.spawnHelpers(); }
+if ((pm === 'arashi' || pm === 'max' || UH_TURBO[pm]) && this.helperWanted && this.N >= 400) { this.helpAsked = true; this.spawnHelpers(); }
 if (this.N === 0) this.end();
 }
 maybeHelp(ms) {
-if (this.helpAsked || !this.helperWanted || this.dead) return;
+if (this.helpAsked || !this.helperWanted || this.dead || this.N < 100) return;
 this.samples = (this.samples || 0) + 1;
-if (this.samples === 1) return; // 1ページ目は初回の読み込みで遅いので数えない
+if (this.samples === 1) return; // 初回は除く
 this.sum = (this.sum || 0) + ms;
 if (this.samples < 3) return;
-const per = this.sum / (this.samples - 1) / 4; // 1ページあたり(4本並行)
+const per = this.sum / (this.samples - 1) / 4;
 const remain = this.left * per;
 if (remain < 350) return;
 this.helpAsked = true;
-this.helperWanted = Math.min(this.helperWanted, Math.ceil(remain / 450));
+this.helperWanted = Math.min(this.helperWanted, 2, Math.ceil(remain / 450));
 this.spawnHelpers();
-}
+                                                                 }
 lane(doc, helper) { this.run(doc, helper); }
 async run(doc, helper) {
 this.active++;
@@ -1811,7 +1819,7 @@ const each = (clock() - startedAt) / 1000 / pages.length;
 pages.forEach(p => { p.loadDurationSec = each; newPages.push(p); });
 showEarly();
 } else {
-pdfWorker = pdfWorker || new pdfjsLib.PDFWorker();
+pdfWorker = pdfWorker || yyPdfWorker();
 // UHSPL: 手伝いレーン用の控え（データは読み込みで渡すため先に複製しておく）
 const spare = appState.uhspl && data.byteLength > 32 * 1024 ? new Uint8Array(data).slice() : null;
 const loadingTask = pdfjsLib.getDocument({
@@ -6446,7 +6454,7 @@ updateOcrSpeedEstimate();
 $('btnCloseHelpPage').focus();
 });
 $('ocrEstimatePageCount').addEventListener('input', updateOcrSpeedEstimate);
-setTimeout(() => { pdfWorker = pdfWorker || new pdfjsLib.PDFWorker(); }, 0);
+setTimeout(() => { pdfWorker = pdfWorker || yyPdfWorker(); }, 0);
 $('btnClearOcrCache').addEventListener('click', clearOcrCache);
 $('btnCloseHelpPage').addEventListener('click', closeHelpPage);
 $('btnDoneHelpPage').addEventListener('click', closeHelpPage);
@@ -6749,7 +6757,7 @@ const run=async side=>{const solo=appState.pages.filter(p=>/queued|running/.test
 if(P.pool)return P.pool(src,side,self.noLineCache,solo,ink);
 if(gpuBusy&&!solo&&P.makeCpu){if(!P.cpuTry){P.cpuTry=1;P.makeCpu().then(f=>P.cpu=f).catch(console.warn)}if(P.cpu)return P.cpu(src,side,self.noLineCache,false)}
 gpuBusy++;const job=gpuQueue.then(()=>{self.ppSide=side;return ppRun(src)});gpuQueue=job.catch(()=>{});try{return await job}finally{gpuBusy--}};
-const first=await run(side);
+const T0=clock(),first=await run(side);self.yyProbe?.('ocr.infer',clock()-T0);
 if(mode!=='max'||side>=Math.min(1600,long))return first;
 // MAX: 文字数で重み付けした自信度が低いときだけ、高解像度で読み直して良い方を採る
 const score=a=>a.reduce((n,x)=>n+x.confidence*x.text.length,0)/(a.reduce((n,x)=>n+x.text.length,0)||1);
@@ -6759,10 +6767,10 @@ return score(again)>score(first)&&again.length>=first.length*.9?again:first}
 function shidenWorker(){return{shiden:true,setParameters:async()=>{},recognize:async img=>{const w=await shiden(await createImageBitmap(img instanceof Uint8Array?new Blob([img],{type:'image/bmp'}):img));
 return{data:{tsv:w.map(x=>{const b=x.bbox;return['5',1,1,1,1,1,b.x0,b.y0,b.x1-b.x0,b.y1-b.y0,x.confidence,x.text].join('\t')}).join('\n'),text:w.map(x=>x.text).join(''),confidence:w.reduce((n,x)=>n+x.confidence,0)/(w.length||1),words:w}}}}}
 if(location.port==='47831')setInterval(()=>fetch('/ping').catch(()=>{}),20000);
-(window.requestIdleCallback||setTimeout)(()=>{try{pdfWorker=pdfWorker||new pdfjsLib.PDFWorker()}catch(e){}});
+(window.requestIdleCallback||setTimeout)(()=>{try{pdfWorker=pdfWorker||yyPdfWorker()}catch(e){}});
 (window.requestIdleCallback||setTimeout)(()=>{try{['Adobe-Japan1-UCS2','UniJIS-UTF16-H','90ms-RKSJ-H'].forEach(n=>fetch(PDF_ASSETS+'cmaps/'+n+'.bcmap').catch(()=>{}));
 const r=indexedDB.open('yomiyomi-model',1);r.onupgradeneeded=()=>r.result.createObjectStore('m');r.onsuccess=()=>{const q=r.result.transaction('m').objectStore('m').count();
-q.onsuccess=()=>{if((q.result<2&&!window.__LOCAL)||ocrModel()==='kaede')return;const c=document.createElement('canvas');c.width=640;c.height=96;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,640,96);x.fillStyle='#000';x.font='48px sans-serif';x.fillText('あA1',20,70);shiden(c).catch(()=>{})}}}catch(e){}});
+q.onsuccess=()=>{if((q.result<2&&!window.__LOCAL)||ocrModel()==='kaede')return;const c=document.createElement('canvas');c.width=1240;c.height=1754;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,1240,1754);x.fillStyle='#000';x.font='30px sans-serif';for(let j=0;j<24;j++)x.fillText('読み読みの準備 ABC 123',60,80+j*66);shiden(c).catch(()=>{})}}}catch(e){}});
 function voiceEngine(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let m=localStorage.getItem('yomiyomi-voice')||'auto';
 if(m==='auto')m=SR&&!window.__LOCAL?'tsubame':navigator.gpu&&!/iPhone|iPad|Android/.test(navigator.userAgent)?'koto':'hibiki';
 if(m==='tsubame')return SR;const id='onnx-community/whisper-'+{hibiki:'base',koto:'small',ryujin:'large-v3-turbo'}[m];
@@ -6827,18 +6835,18 @@ for(const o of list){const name=o.textContent;if(o.tier){localStorage.setItem(TA
 if(o.disabled)rows.push([name,'有料版のみ']);else try{localStorage.setItem(TAG+k,o.value);let r=await limit(one(o.value));const r2=await limit(one(o.value));if(r2.ms<r.ms)r=r2;if(o.value===base)std=r.ms;rows.push([name,fmtTime(r.ms),...r.c,std?(std/r.ms).toFixed(1)+'倍':'—'])}catch(x){console.warn(x);rows.push([name,'失敗：'+String(x&&x.message||x).slice(0,60)])}
 draw(el,rows)}};
 try{const canvas=document.createElement('canvas'),g=canvas.getContext('2d');
-if(/pdf/i.test(f.type||f.name)){const buf=new Uint8Array(await f.arrayBuffer()),cfg={cMapUrl:PDF_ASSETS+'cmaps/',cMapPacked:true,standardFontDataUrl:PDF_ASSETS+'standard_fonts/',verbosity:0},open=()=>pdfjsLib.getDocument({...cfg,data:buf.slice()});
+if(/pdf/i.test(f.type||f.name)){const buf=new Uint8Array(await f.arrayBuffer()),cfg={cMapUrl:PDF_ASSETS+'cmaps/',cMapPacked:true,standardFontDataUrl:PDF_ASSETS+'standard_fonts/',verbosity:0},open=()=>pdfjsLib.getDocument({worker:pdfWorker||(pdfWorker=yyPdfWorker()),...cfg,data:buf.slice()});
 const once=async()=>{const task=open(),t=clock(),doc=await task.promise,eng=new UhsplEngine(doc,'cmp',appState.uhspl?buf.slice():null,f.size);eng.fromCache=true;eng.N=eng.left=Math.min(doc.numPages,40);eng.start();await eng.done;const ms=clock()-t,n=eng.results.slice(1).reduce((a,r)=>a+(r.words||[]).reduce((b,w)=>b+w.text.length,0),0);await task.destroy();return{ms,c:[n]}};
 await limit(once());await bench('pdfModel','PDF読み込み（最大40ページ）',['時間','文字数'],'hayabusa',once);
 const task=open(),pg=await(await task.promise).getPage(1),v=pg.getViewport({scale:2});canvas.width=v.width;canvas.height=v.height;await pg.render({canvasContext:g,viewport:v}).promise;await task.destroy()}
 else{const im=await createImageBitmap(f);canvas.width=im.width;canvas.height=im.height;g.drawImage(im,0,0)}
 const truth=bare(q('#cmpT').value).slice(0,3000),warm={};self.noLineCache=true;
-await bench('ocrModel','OCR（1ページ）',['時間','文字数','自信度','正解率'],'shiden',async m=>{window.ppFailed=false;const W=await acquireOcrWorkers('horizontal',1),run=()=>ocrOnePageCore({pageNo:1},W,'horizontal',canvas),kind=m==='kaede';if(!warm[kind]){await run();warm[kind]=1}
+await bench('ocrModel','OCR（1ページ）',['時間','文字数','自信度','正解率'],'shiden',async m=>{window.ppFailed=false;const W=await acquireOcrWorkers('horizontal',1),run=()=>ocrOnePageCore({pageNo:1,baseCanvas:cv},W,'horizontal',canvas),kind=m==='kaede';if(!warm[kind]){await run();warm[kind]=1}
 const t=clock(),w=await run(),ms=clock()-t,text=bare(w.map(x=>x.text).join(''));if(!kind&&window.ppFailed)throw Error('モデルを取得できません');
 return{ms,c:[text.length,(w.reduce((a,x)=>a+x.confidence,0)/(w.length||1)).toFixed(1),truth?Math.max(0,100*(1-ed(truth,text.slice(0,6000))/truth.length)).toFixed(1)+'%':'—']}});
 say('測定完了。')}
 catch(x){say('測定できませんでした：'+x.message)}
-finally{self.noLineCache=false;window.ppFailed=false;K.forEach((k,i)=>old[i]===null?localStorage.removeItem(TAG+k):localStorage.setItem(TAG+k,old[i]));busy=false;e.target.value=''}};}
+finally{Object.assign(window,orig);cur=halt?'中止しました':'完了';paint();spin.style.animation='none';spin.textContent=halt?'■':'✓';self.noLineCache=false;window.ppFailed=false;K.forEach((k,i)=>old[i]===null?localStorage.removeItem(TAG+k):localStorage.setItem(TAG+k,old[i]));busy=false;e.target.value=''}};}
 ;(window.requestIdleCallback||setTimeout)(()=>{try{Promise.resolve(warm()).catch(()=>{})}catch(e){}});const open0=handleFilesSelected;handleFilesSelected=async(f,m)=>{const a=Array.from(f||[]);if(!a.length)return;document.getElementById('homePage').hidden=true;warm();if(ocrModel()==='shiden'&&a[0].type.startsWith('image/'))loadPP().catch(()=>{});await open0(a,m);keep(a).catch(()=>{});
 if(get('skipDir')==='1')document.querySelector('#directionChoiceModal:not(.hidden) [data-dir-choice="auto"]')?.click()};
 
@@ -6878,13 +6886,13 @@ document.querySelector('#settingsPage header').append(btn);back.onclick=()=>box.
 let lines=[],t0=0,halt=false;
 const log=s=>{lines.push(`[+${((T()-t0)/1000).toFixed(2)}s] ${s}`);pre.textContent=lines.join('\n')};
 const kv=o=>Object.entries(o).map(([k,v])=>k+'='+(typeof v==='object'?JSON.stringify(v):v)).join(' ');
-const stats=a=>{if(!a.length)return{};const s=[...a].sort((x,y)=>x-y),q=p=>r1(s[Math.min(s.length-1,Math.floor(p*s.length))]);return{min:q(0),p50:q(.5),p95:q(.95),max:q(1)}};
+const stats=a=>{if(!a.length)return{};const s=[...a].sort((x,y)=>x-y),q=p=>r1(s[Math.min(s.length-1,Math.floor(p*s.length))]);const m=a.reduce((x,y)=>x+y,0)/a.length,f=v=>Math.round(v*1000)/1000;return{min:q(0),p50:q(.5),p90:q(.9),p95:q(.95),max:q(1),avg:f(m),sd:f(Math.sqrt(a.reduce((x,y)=>x+(y-m)**2,0)/a.length))}};
 const ed=(a,b)=>{let p=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]!==b[j-1]));p=c}return p[b.length]};
-const step=async(name,fn)=>{if(halt)return;const tr={},add=bench.add,lt=[],heap=()=>performance.memory?Math.round(performance.memory.usedJSHeapSize/1048576):0,m0=heap();let po,to;
-bench.add=(k,v)=>{(tr[k]=tr[k]||[]).push(v);add(k,v)};try{po=new PerformanceObserver(l=>lt.push(...l.getEntries().map(e=>e.duration)));po.observe({entryTypes:['longtask']})}catch(e){}
-const s=T();try{const r=await Promise.race([fn(),new Promise((_,n)=>to=setTimeout(()=>n(Error('180秒で時間切れ')),180000))]);log(`${name} | total=${r1(T()-s)}ms ${r?kv(r):''}`)}
+const step=async(name,fn)=>{if(halt)return;cur=name;paint();let gap=0,last=T(),raf=requestAnimationFrame(function f(){const n=T();gap=Math.max(gap,n-last);last=n;raf=requestAnimationFrame(f)});const tr={},add=bench.add,lt=[],heap=()=>performance.memory?Math.round(performance.memory.usedJSHeapSize/1048576):0,m0=heap();let po,to;
+bench.add=(k,v)=>{(tr[k]=tr[k]||[]).push(v);add(k,v)};self.yyProbe=(k,v)=>(tr[k]=tr[k]||[]).push(v);try{po=new PerformanceObserver(l=>lt.push(...l.getEntries().map(e=>e.duration)));po.observe({entryTypes:['longtask']})}catch(e){}
+const s=T();try{const r=await Promise.race([fn(),new Promise((_,n)=>to=setTimeout(()=>n(Error('180秒で時間切れ')),180000))]);const ms=T()-s;R.push({name,ms,r});log(`${name} | total=${r1(ms)}ms ${r?kv(r):''}`)}
 catch(e){log(`${name} | ERROR ${e&&(e.stack||e.message)||e}`)}
-finally{clearTimeout(to);bench.add=add;await sleep(50);po&&po.disconnect();for(const [k,v] of Object.entries(tr))log(`  trace ${k} n=${v.length} ${kv(stats(v))}`);
+finally{clearTimeout(to);bench.add=add;self.yyProbe=null;cancelAnimationFrame(raf);done++;paint();if(gap>50)log(`  maxFrameGap=${r1(gap)}ms`);await sleep(50);po&&po.disconnect();for(const [k,v] of Object.entries(tr))log(`  trace ${k} n=${v.length} ${kv(stats(v))}`);
 if(lt.length)log(`  longtask n=${lt.length} total=${r1(lt.reduce((a,b)=>a+b,0))}ms`);if(m0)log(`  heapMB ${m0}->${heap()}`)}};
 const env=async()=>{let g=null;try{const a=await navigator.gpu?.requestAdapter();if(a)g={vendor:a.info?.vendor,arch:a.info?.architecture}}catch(e){}
 log(kv({version:VER,kind:IS_APP?'app':'site',date:new Date().toISOString(),cores:CORES,memoryGB:navigator.deviceMemory,webgpu:g,isolated:self.crossOriginIsolated,screen:screen.width+'x'+screen.height+'@'+devicePixelRatio,online:navigator.onLine,net:navigator.connection?.effectiveType,uhspl:appState.uhspl,perf:appState.perfConfig}));
@@ -6897,12 +6905,26 @@ const mk=n=>{const o=['<</Type/Catalog/Pages 2 0 R>>','','<</Type/Font/Subtype/T
 for(let i=0;i<n;i++){k.push(4+2*i+' 0 R');const c='BT /F1 10 Tf 14 TL 40 800 Td '+Array.from({length:50},(_,j)=>`(Page ${i+1} line ${j}: the quick brown fox 0123456789.) Tj T* `).join('')+'ET';o.push(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F1 3 0 R>>>>/Contents ${5+2*i} 0 R>>`,`<</Length ${c.length}>>stream\n${c}\nendstream`)}
 o[1]=`<</Type/Pages/Count ${n}/Kids[${k.join(' ')}]>>`;let s='%PDF-1.4\n';o.forEach((b,i)=>{x.push(s.length);s+=`${i+1} 0 obj\n${b}\nendobj\n`});
 const p=s.length;s+=`xref\n0 ${o.length+1}\n0000000000 65535 f \n`+x.map(v=>String(v).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<</Size ${o.length+1}/Root 1 0 R>>\nstartxref\n${p}\n%%EOF`;return new TextEncoder().encode(s)};
-const load=buf=>pdfjsLib.getDocument({data:buf.slice(),cMapUrl:PDF_ASSETS+'cmaps/',cMapPacked:true,standardFontDataUrl:PDF_ASSETS+'standard_fonts/',verbosity:0});
+const load=buf=>pdfjsLib.getDocument({worker:pdfWorker||(pdfWorker=yyPdfWorker()),data:buf.slice(),cMapUrl:PDF_ASSETS+'cmaps/',cMapPacked:true,standardFontDataUrl:PDF_ASSETS+'standard_fonts/',verbosity:0});
 const pdfRun=async buf=>{const task=load(buf);let s=T();const doc=await task.promise,openMs=r1(T()-s),eng=new UhsplEngine(doc,'chk'+Math.random(),appState.uhspl?buf.slice():null,buf.length);eng.fromCache=true;eng.N=eng.left=Math.min(doc.numPages,200);s=T();eng.start();await eng.done;
 const res=eng.results.slice(1).filter(Boolean),o={openMs,extractMs:r1(T()-s),pages:eng.N,chars:res.reduce((a,r)=>a+(r.words||[]).reduce((b,w)=>b+w.text.length,0),0),failed:res.filter(r=>r.failed).length,helpersWanted:eng.helperWanted,lanesUsed:eng.lanesUsed,pageMs:stats(res.map(r=>r.ms))};await task.destroy();return o};
 const each=async(kind,fn)=>{for(const o of document.querySelector(`[data-model="${kind}"]`).options){if(halt)return;if(o.disabled){log(`${kind} ${o.value} | skip（有料）`);continue}
 for(const tier of kind==='pdfModel'&&/^yomi(5|55|6|65)$/.test(o.value)?['fast','pro','max']:['']){localStorage.setItem('yomiyomi-'+kind,o.value);if(tier)localStorage.setItem('yomiyomi-tier',tier);await fn(o.value+(tier&&'/'+tier))}}};
+document.head.insertAdjacentHTML('beforeend','<style>.yy-spin{display:inline-block;width:40px;height:40px;line-height:40px;text-align:center;font-size:36px;color:#d97757;animation:yySpin 1.4s linear infinite;will-change:transform}@keyframes yySpin{50%{transform:rotate(180deg) scale(.6)}100%{transform:rotate(360deg)}}</style>');
+const ui=document.createElement('div');ui.id='yyProg';ui.hidden=true;ui.style.cssText='gap:14px;align-items:center;margin:12px 0;padding:14px;border:1px solid #8886;border-radius:14px';
+ui.innerHTML='<span class="yy-spin">✻</span><div style="flex:1;min-width:0"><b></b><div style="height:8px;border-radius:9px;background:#8883;margin:6px 0;overflow:hidden"><i style="display:block;height:100%;width:0;background:#d97757;transition:width .2s"></i></div><small style="display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis"></small></div>';
+pre.before(ui);
+const paid=v=>/^yomi(5|55|6|65)$/.test(v),sel=document.createElement('select');sel.className='st-sel';[[2,'標準（各2回）'],[5,'詳細（各5回）'],[10,'精密（各10回）']].forEach(([v,t])=>sel.add(new Option(t,v)));go.before(sel);
+const [spin,info]=ui.children,[head,bar,sub]=info.children;
+let done=0,total=0,cur='',R=[],began=0,RUNS=[1,2];
+const paint=()=>{const p=total?Math.min(100,Math.floor(done/total*100)):0,el=(T()-began)/1000;ui.hidden=false;ui.style.display='flex';head.textContent=`${p}%　${done} / ${total} 項目（残り ${Math.max(0,total-done)}）`;bar.firstChild.style.width=p+'%';sub.textContent=`${cur}　経過 ${Math.round(el)}秒${done>3&&done<total?`・残り約 ${Math.ceil(el/done*(total-done))}秒`:''}`};
+const summary=()=>{const G={};for(const {name,ms,r} of R){const m=name.match(/^(PDF|OCR) (\S+) (\S+) run/);if(m)((G[m[1]+' '+m[2]]??={})[m[3]]??=[]).push({v:r?.extractMs??r?.ocrMs??ms,r})}
+for(const [t,g] of Object.entries(G)){log(`=== まとめ ${t}（平均が速い順・ms）===`);Object.entries(g).map(([n,a])=>({n,a,s:stats(a.map(x=>x.v))})).sort((x,y)=>x.s.avg-y.s.avg).forEach(({n,a,s},i)=>{const r=a[0].r||{},k=r.pages?'pages':'chars';log(`${i+1}位 ${n} avg=${s.avg} min=${s.min} max=${s.max} sd=${s.sd}${r[k]&&s.avg?` ${k}/s=${Math.round(r[k]*1000/s.avg)}`:''}${r.accuracy?' 正確さ='+r.accuracy:''}`)})}};
 go.onclick=async()=>{go.disabled=true;halt=false;lines=[];t0=T();
+RUNS=Array.from({length:+sel.value},(_,i)=>i+1);done=0;total=0;R=[];cur='準備中';began=T();spin.style.animation='';spin.textContent='✻';paint();
+const on=k=>[...document.querySelector(`[data-model="${k}"]`).options].filter(o=>!o.disabled),nf=file.files.length,np=[...file.files].filter(f=>/pdf/i.test(f.type||f.name)).length;
+total=nf+(3+np)*on('pdfModel').reduce((a,o)=>a+(paid(o.value)?3:1),0)*RUNS.length+(1+nf)*(1+on('ocrModel').length*RUNS.length);
+const orig={};for(const n of ['analyzePageInk','estimateTextHeight','renderOcrInput','planBands','pageHash','refineLow','uhsplWords']){const f=window[n];if(typeof f!=='function')continue;orig[n]=f;window[n]=function(...a){const s=T(),r=f.apply(this,a),end=()=>self.yyProbe?.(n,T()-s);r?.then?r.then(end,end):end();return r}}
 const keys=['pdfModel','ocrModel','tier'].map(k=>'yomiyomi-'+k),old=keys.map(k=>localStorage.getItem(k)),con={log:console.log,warn:console.warn,error:console.error},onErr=e=>log('window-error | '+(e.message||e.reason));
 for(const k in con)console[k]=(...a)=>{log(`console.${k} | ${a.map(String).join(' ').slice(0,300)}`);con[k](...a)};
 addEventListener('error',onErr);addEventListener('unhandledrejection',onErr);self.noLineCache=true;
@@ -6913,13 +6935,13 @@ const imgs=[['syntheticImage',c,L.join('').replace(/\s/g,'')]];let i=0;
 for(const f of file.files){i++;if(/pdf/i.test(f.type||f.name)){const b=new Uint8Array(await f.arrayBuffer());pdfs.push([`userPDF${i}(${Math.round(b.length/1024)}KB)`,b]);
 await step(`render userPDF${i} p1`,async()=>{const task=load(b),p=await(await task.promise).getPage(1),v=p.getViewport({scale:2}),cv=canvas(v.width,v.height),s=T();await p.render({canvasContext:cv.getContext('2d'),viewport:v}).promise;const renderMs=r1(T()-s);imgs.push([`userPDF${i}p1`,cv]);await task.destroy();return{renderMs,size:cv.width+'x'+cv.height}})}
 else await step(`load userImage${i}`,async()=>{const b=await createImageBitmap(f),cv=canvas(b.width,b.height);cv.getContext('2d').drawImage(b,0,0);imgs.push([`userImage${i}`,cv]);return{size:b.width+'x'+b.height}})}
-for(const [name,buf] of pdfs){log(`--- PDF ${name} ---`);await each('pdfModel',async m=>{if(typeof uhFill==='function'){uhFill();await sleep(1200)}for(const run of [1,2])await step(`PDF ${name} ${m} run${run}`,()=>pdfRun(buf))})}
+for(const [name,buf] of pdfs){log(`--- PDF ${name} ---`);await each('pdfModel',async m=>{if(paid(localStorage.getItem('yomiyomi-pdfModel'))){uhFill();await sleep(200)}for(const run of RUNS)await step(`PDF ${name} ${m} run${run}`,()=>pdfRun(buf))})}
 for(const [name,cv,truth] of imgs){log(`--- OCR ${name} ---`);await step(`ink ${name}`,async()=>{analyzePageInk(cv);return{size:cv.width+'x'+cv.height}});
-await each('ocrModel',async m=>{for(const run of [1,2]){window.ppFailed=false;await step(`OCR ${name} ${m} run${run}`,async()=>{let s=T();const W=await acquireOcrWorkers('horizontal',1),readyMs=r1(T()-s);s=T();const w=await ocrOnePageCore({pageNo:1},W,'horizontal',cv),ocrMs=r1(T()-s),text=w.map(x=>x.text).join('').replace(/\s/g,'');
+await each('ocrModel',async m=>{for(const run of RUNS){window.ppFailed=false;slideMemo.clear();await step(`OCR ${name} ${m} run${run}`,async()=>{let s=T();const W=await acquireOcrWorkers('horizontal',1),readyMs=r1(T()-s);s=T();const w=await ocrOnePageCore({pageNo:1,baseCanvas:cv},W,'horizontal',cv),ocrMs=r1(T()-s),text=w.map(x=>x.text).join('').replace(/\s/g,'');
 return{readyMs,ocrMs,words:w.length,chars:text.length,confidence:r1(w.reduce((a,x)=>a+x.confidence,0)/(w.length||1)),fallbackToKaede:!!window.ppFailed,...(truth&&{accuracy:r1(Math.max(0,100*(1-ed(truth,text.slice(0,3000))/truth.length)))+'%'})}})}})}
-log(halt?'中止しました':'完了')}
+summary();log('pdfThread='+(window.pdfjsWorker?'画面側':'Worker'));log(halt?'中止しました':'完了')}
 catch(e){log('check ERROR '+(e.stack||e))}
-finally{self.noLineCache=false;window.ppFailed=false;Object.assign(console,con);removeEventListener('error',onErr);removeEventListener('unhandledrejection',onErr);keys.forEach((k,j)=>old[j]===null?localStorage.removeItem(k):localStorage.setItem(k,old[j]));go.disabled=false}};
+finally{Object.assign(window,orig);cur=halt?'中止しました':'完了';paint();spin.style.animation='none';spin.textContent=halt?'■':'✓';self.noLineCache=false;window.ppFailed=false;Object.assign(console,con);removeEventListener('error',onErr);removeEventListener('unhandledrejection',onErr);keys.forEach((k,j)=>old[j]===null?localStorage.removeItem(k):localStorage.setItem(k,old[j]));go.disabled=false}};
 stop.onclick=()=>{halt=true;log('中止します（今の項目が終わりしだい）')};
 copy.onclick=()=>navigator.clipboard.writeText(pre.textContent).then(()=>copy.textContent='コピーしました').catch(()=>copy.textContent='コピーできません。保存を使ってください');
 save.onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([pre.textContent],{type:'text/plain'}));a.download=`yomiyomi-perf-${VER}-${IS_APP?'app':'site'}-${Date.now()}.txt`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
