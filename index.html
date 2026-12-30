@@ -9,7 +9,7 @@ P.getItem=function(k){return this===ls&&m.has(String(k))?m.get(String(k)):g.call
 P.setItem=function(k,v){if(this!==ls)return s.call(this,k,v);try{s.call(this,k,v);m.delete(String(k))}catch(e){m.set(String(k),String(v))}};
 P.removeItem=function(k){if(this===ls)m.delete(String(k));r.call(this,k)}}catch(e){}})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>読み読み v0.66</title>
+<title>読み読み v0.67</title>
 <link rel="preconnect" href="https://cdnjs.cloudflare.com">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -1247,7 +1247,7 @@ return `${+(ms * k).toPrecision(4)}${u}`;
 const fmtTime = ms => ms < CLOCK_RES ? `<${unitText(CLOCK_RES)}` : unitText(ms);
 const total = { load: 0, ocr: 0 };
 const totalText = () => `総合処理時間 ${fmtTime(total.load + total.ocr)}（読み込み ${fmtTime(total.load)}＋OCR ${total.ocr ? fmtTime(total.ocr) : 'なし'}）`;
-const VER = 'v0.66';
+const VER = 'v0.67';
 const BENCH_ITEMS = [
 ['open', 'ファイルを開く（全体）'], ['textExtract', 'PDF文字抽出 1ページ'], ['pageRender', 'ページ描画 1ページ'],
 ['layout', '区域・レイアウト解析 1ページ'], ['ocrPage', 'OCR 1ページ'], ['slidePage', 'スライドOCR 1ページ'],
@@ -1566,7 +1566,7 @@ const vp = page.getViewport({ scale });
 const W = Math.round(vp.width), H = Math.round(vp.height);
 let words = [], ud = [];
 try {
-const tc = await page.getTextContent({ disableNormalization: /^yomi(55|65)$/.test(localStorage.getItem('yomiyomi-pdfModel')) });
+const tc = await page.getTextContent();
 self.yyProbe?.('pdf.textContent', clock() - t1);
 ({ words, ud } = uhsplWords(tc.items || [], tc.styles, vp.transform, scale, W, H));
 } catch (_) {}
@@ -1601,11 +1601,8 @@ return () => new Promise(r => { if (ch) { q.push(r); ch.port2.postMessage(0); } 
 })();
 /** 高速モデルの設定 [補助Worker数, 本体レーン数] */
 const UH_TURBO = {yomi25:[2,4]};
-const uhTier = pm => /^yomi(5|55|6|65)$/.test(pm) ? localStorage.getItem('yomiyomi-tier') || 'pro' : '';
-const uhSpawnAt = pm => uhTier(pm) === 'max' ? 100 : ({ arashi: 400, max: 400, yomi25: 400, yomi5: 200, yomi6: 100, yomi65: 100 })[pm] || Infinity;
 function uhsplHelperCount(pages, bytes) {
 const pm = localStorage.getItem('yomiyomi-pdfModel');
-if (uhTier(pm) === 'fast') return 0;
 if (!appState.uhspl || pm === 'suzume' || pm === 'fast' || !UH_TURBO[pm] && pages < ({ arashi: 4, pro: 4, max: 2 }[pm] || 10)) return 0;
 if (UH_TURBO[pm]) return Math.max(0, Math.min(UH_TURBO[pm][0], CORES - 1, pages - 1, Math.floor((IS_APP ? 1.5e9 : 4e8) / Math.max(1, bytes))));
 const lanes = pm === 'max' ? Math.min(12, CORES) : pm === 'pro' ? Math.min(8, Math.max(2, CORES - 1)) : pm === 'arashi' ? Math.min(8, CORES) : appState.uhsplLanes || (IS_APP ? Math.min(8, CORES - 1) : Math.min(4, CORES - 2));
@@ -1658,7 +1655,7 @@ if (this.began) return;
 this.began = clock();
 const pm = localStorage.getItem('yomiyomi-pdfModel');
 for (let i = UH_TURBO[pm] ? UH_TURBO[pm][1] : pm === 'suzume' ? 2 : 4; i > 0; i--) this.lane(this.doc, false);
-if (this.helperWanted && this.N >= uhSpawnAt(pm)) { if (/^yomi/.test(pm)) this.helperWanted = Math.min(this.helperWanted, 2); this.helpAsked = true; this.spawnHelpers(); }
+if ((pm === 'arashi' || pm === 'max' || UH_TURBO[pm]) && this.helperWanted && this.N >= 400) { this.helpAsked = true; this.spawnHelpers(); }
 if (this.N === 0) this.end();
 }
 maybeHelp(ms) {
@@ -4239,14 +4236,7 @@ redrawInkStrokesForPane(paneType, pageIdx);
 return;
 }
 
-if (appState.toolMode === 'text') {
-const pos = getCanvasCoords(e);
-const val = $('annoTextInput').value.trim();
-if (val) addTextAnnotation(pageIdx, pos.x, pos.y, val);
-else addTextAnnotation(pageIdx, pos.x, pos.y, '　', true); // 左の欄が空なら、クリックした所にそのまま書ける
-e.preventDefault();
-return;
-}
+if (appState.toolMode === 'text') return;
 
 if (appState.toolMode === 'math') {
 const pos = getCanvasCoords(e);
@@ -4332,15 +4322,22 @@ showToast('範囲を選択しました。ハンドルで微調整するか「▶
 };
 
 stage.addEventListener('pointerdown', onDown);
-stage.addEventListener('dblclick', e => { // 何もない所をダブルクリックで、新しいテキストボックスをその場で作る
-if (e.target.closest('.annotation-item') || e.target.closest('.ipad-popover') || appState.toolMode === 'pen' || appState.toolMode === 'math') return;
+{ let at = null;
+stage.addEventListener('pointermove', e => { at = { clientX: e.clientX, clientY: e.clientY }; });
+stage.addEventListener('pointerleave', () => { at = null; });
+addEventListener('keydown', e => { // Tキー：マウスの位置にテキストボックスを作る
+if (!at || (e.code !== 'KeyT' && e.key.toLowerCase() !== 't') || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+if (e.target.isContentEditable || e.target.closest?.('textarea, select, input:not([type=range],[type=checkbox],[type=radio])') || document.querySelector('[data-editing]')) return;
+const over = document.elementFromPoint(at.clientX, at.clientY);
 const pageIdx = getPageIndexForPane();
-if (pageIdx === null || !appState.pages[pageIdx]) return;
-const pos = getCanvasCoords(e);
-if (appState.toolMode !== 'text') setToolMode('text');
+if (!over || !stage.contains(over) || over.closest('.annotation-item') || pageIdx === null || !appState.pages[pageIdx]) return;
 e.preventDefault();
-addTextAnnotation(pageIdx, pos.x, pos.y, '　', true);
-});
+const pos = getCanvasCoords(at);
+const val = $('annoTextInput').value.trim();
+if (appState.toolMode !== 'text') setToolMode('text');
+addTextAnnotation(pageIdx, pos.x, pos.y, val || '\u3000', !val);
+}); }
+
 stage.addEventListener('pointermove', onMove);
 window.addEventListener('pointerup', onUp);
 }
@@ -6601,7 +6598,7 @@ showToast('テストモードを解除しました');
 }
 
 const NEWS = [
-['v0.66', ['モデルごとの違いを実装し、aoOCR6.0を追加しました','数式をそのまま入力できるようにし、画面の描画順を見直しました']],
+['v0.67', ['Tキーでマウスの位置にテキストボックスを追加（クリックでの追加は廃止）', '数式をそのまま入力できるようにし、aoOCR6.0を追加', '画面の描画順を見直しました']],
 ['v0.62', ['設定に「全体性能チェック」を追加し、詳しいログをコピー・保存できるようにしました']],
 ['v0.61', ['有料版の yomiyomi5.0〜6.0 の並列処理を、ページ量に合わせる方式に変えました','yomiyomi6.5 を追加し、FAST・PRO・MAX を切り替えられるようにしました']],
 ['v0.60', ['OCRで同じページの画素解析を繰り返さないようにしました','画面の部品をPDFの部品より先に読み込むようにしました']],
@@ -6617,7 +6614,7 @@ const NEWS = [
 ['v0.43', ['読み込み順を見直し、画面が早く出るようにしました','Shidenを別スレッドで動かすようにしました','PDF読み込みモデル ArashiとSuzumeを追加しました']],
 ['v0.42', ['OCRモデル「Shiden」と音声入力モデルを追加しました','OCR用画像の変換方法を見直しました']],
 ['v0.41', ['OCRに渡す画像を軽量化しました','自信がない語だけを読み直すようにしました','ホームと設定を作り直し、最近のファイルを追加しました']],
-['v0.36', ['不具合の修正：ホームや各画面が上までスクロールできず、上の部分が切れて見えなかった問題を直しました', '自動テキストボックスは起動のたびにOFFで始まり、ON/OFFの切り替えもページ数が多くても固まらないようにしました', 'テキストボックスをダブルクリック（またはタップ2回）でその場で書き換えられるようにし、よこ書き／たて書きの切り替え・文字サイズ変更もボックス上のボタンから行えるようにしました。何もない所をダブルクリックすると新しいボックスを作れます', '数式メーカーの記号キーを大きく見やすくし、高校生向けの記号を増やしました', '描画を軽く：見ているページとその前後を先に描き、ほかのページは手のあいたときに1枚ずつ描くので、開いた直後の動きが軽くなります', 'OCRを軽く：既定の「標準」では余計な読み直しをやめ、結果の受け取りも軽くしました（精度を最優先するときは「最高精度」を選びます）', '計測表の数値の表記（桁数・並び順）を見直しました']],
+['v0.36', ['不具合の修正：ホームや各画面が上までスクロールできず、上の部分が切れて見えなかった問題を直しました', '自動テキストボックスは起動のたびにOFFで始まり、ON/OFFの切り替えもページ数が多くても固まらないようにしました', 'テキストボックスをダブルクリック（またはタップ2回）でその場で書き換えられるようにし、よこ書き／たて書きの切り替え・文字サイズ変更もボックス上のボタンから行えるようにしました。マウスを置いてTキーを押すと新しいボックスを作れます', '数式メーカーの記号キーを大きく見やすくし、高校生向けの記号を増やしました', '描画を軽く：見ているページとその前後を先に描き、ほかのページは手のあいたときに1枚ずつ描くので、開いた直後の動きが軽くなります', 'OCRを軽く：既定の「標準」では余計な読み直しをやめ、結果の受け取りも軽くしました（精度を最優先するときは「最高精度」を選びます）', '計測表の数値の表記（桁数・並び順）を見直しました']],
 ['v0.35', ['UHSPL（Ultra-High-Speed PDF Loading Technology／超高速PDF読み込み技術）を搭載：文字ファースト・表示順スケジューラ・多重レーン・先読みで、文字入りPDFの読み込みを大幅に高速化', '通常OCR／スライドOCRの精度を強化：暗い背景のスライドを自動で白黒反転、コントラストの低い原稿を自動補正、スライドも全ワーカーで並列認識', '設定を専用の「設定ページ」にまとめ、読み取り方式・性能・OCR精度・前処理・UHSPLまで全部そこから変更でき、次回も保存されます', 'ホームに「技術紹介」（UHSPL／IPIocr）を追加。計測表にUHSPL・微小処理を追加']],
 ['v0.34', ['設定を専用の「⚙️ 設定」画面にまとめました', '再解析のたびに必ずOCRし直して計測するようにしました', '処理時間の計測表を大幅に追加（18項目・回数・最速・平均・最遅・直近・秒／ミリ秒／マイクロ秒／ナノ秒の換算・バージョン比較・標準テスト）', 'テキストボックスを消しやすく：常に見える✕、Deleteキー、Ctrl+Zで元に戻す、自動枠の一括削除', '自動枠を強化：表のマス目や空の枠を画像から検出、縦書き、番号の後ろ、矢印、強さ設定（標準／強／最大）', 'PDFエンジンをHTMLに内蔵（起動が速くなり、警告も出ません）', 'バージョン表記を1か所に統一']],
 ['v0.33', ['スライドOCRを高速化：文字の大きさに合わせて縮小し、次ページの準備をOCRと並行、同じスライドは再利用', '自動テキストボックス強化・UDフォント置き換えを追加']],
@@ -6821,7 +6818,7 @@ if(!v&&run&&/^[!-~]$/.test(text)){run.text+=text;run.bbox.x1=x+z*bw|0;return}
 run=!v&&/^[!-~]$/.test(text);
 out.push({i:bi,text,confidence:conf,ocrOrientation:v?'vertical':'horizontal',bbox:v?{x0:x|0,x1:x+bw|0,y0:y+a*bh|0,y1:y+z*bh|0}:{x0:x+a*bw|0,x1:x+z*bw|0,y0:y|0,y1:y+bh|0}});if(run)run=out[out.length-1]})}
 return out}
-function ppSize(){const c=navigator.hardwareConcurrency||2,m=navigator.deviceMemory||8;if(/iPhone|iPad|Android/.test(navigator.userAgent)||navigator.gpu&&(c<8||m<8))return 1;return /^(fast|max|ao6)$/.test(ocrModel())&&m>=8?Math.max(1,Math.min(7,c-1)):Math.max(1,Math.min(m<8?3:5,c>>1))}
+function ppSize(){const c=navigator.hardwareConcurrency||2,m=navigator.deviceMemory||8;if(/iPhone|iPad|Android/.test(navigator.userAgent)||navigator.gpu&&(c<8||m<8))return 1;return /^(fast|max)$/.test(ocrModel())&&m>=8?Math.max(1,Math.min(7,c-1)):Math.max(1,Math.min(m<8?3:5,c>>1))}
 // 文字を切らないよう、横一面が無地で十分に広い行間だけを境目にする
 function ppCuts(src,max,ink){const W=src.width,H=src.height,n=Math.min(max,H/300|0);if(n<2||appState.direction==='vertical')return null;
 const th=estimateTextHeight(ink||analyzePageInk(src));if(!th)return null;
@@ -6845,19 +6842,19 @@ if(cuts){const W=src.width,long=Math.max(W,src.height);return(await Promise.all(
 const n=solo?Math.max(1,free.length):1,r=await Promise.all(Array.from({length:n},async(_,k)=>one(await createImageBitmap(src),side,raw,[k,n])));return n>1?r.flat().sort((a,b)=>a.i-b.i):r[0]}}
 let gpuBusy=0,gpuQueue=Promise.resolve();
 async function shiden(src,ink){const P=await loadPP(),mode=ocrModel(),long=Math.max(src.width,src.height),
-base={fast:640,pro:1280,max:960,ao55:736,ao6:960}[mode]||{speed:736,max:1280}[appState.ocrAccuracy]||960,
+base={fast:640,pro:1280,max:960}[mode]||{speed:736,max:1280}[appState.ocrAccuracy]||960,
 th=mode==='pro'||mode==='shiden'&&appState.ocrAccuracy==='max'?0:estimateTextHeight(ink||(ink=analyzePageInk(src))),
-side=th?Math.min(base,Math.max(mode==='fast'?480:/^ao(55|6)$/.test(mode)?560:640,Math.round(long*(mode==='fast'?22:/^ao(55|6)$/.test(mode)?24:28)/th))):base;
+side=th?Math.min(base,Math.max(mode==='fast'?480:640,Math.round(long*(mode==='fast'?22:28)/th))):base;
 const run=async side=>{const solo=appState.pages.filter(p=>/queued|running/.test(p.ocrMethod)).length<2;
 if(P.pool)return P.pool(src,side,self.noLineCache,solo,ink);
 if(gpuBusy&&!solo&&P.makeCpu){if(!P.cpuTry){P.cpuTry=1;P.makeCpu().then(f=>P.cpu=f).catch(console.warn)}if(P.cpu)return P.cpu(src,side,self.noLineCache,false)}
 gpuBusy++;const job=gpuQueue.then(()=>{self.ppSide=side;return ppRun(src)});gpuQueue=job.catch(()=>{});try{return await job}finally{gpuBusy--}};
 const T0=clock(),first=await run(side);self.yyProbe?.('ocr.infer',clock()-T0);
-if(!/^(max|ao|ao55|ao6)$/.test(mode)||side>=Math.min(1600,long))return first;
+if(mode!=='max'||side>=Math.min(1600,long))return first;
 // MAX: 文字数で重み付けした自信度が低いときだけ、高解像度で読み直して良い方を採る
 const score=a=>a.reduce((n,x)=>n+x.confidence*x.text.length,0)/(a.reduce((n,x)=>n+x.text.length,0)||1);
-if(score(first)>=(mode==='ao6'?95:92))return first;
-const again=await run(mode==='ao55'?1280:1600);
+if(score(first)>=92)return first;
+const again=await run(1600);
 return score(again)>score(first)&&again.length>=first.length*.9?again:first}
 function shidenWorker(){return{shiden:true,setParameters:async()=>{},recognize:async img=>{const w=await shiden(await createImageBitmap(img instanceof Uint8Array?new Blob([img],{type:'image/bmp'}):img));
 return{data:{tsv:w.map(x=>{const b=x.bbox;return['5',1,1,1,1,1,b.x0,b.y0,b.x1-b.x0,b.y1-b.y0,x.confidence,x.text].join('\t')}).join('\n'),text:w.map(x=>x.text).join(''),confidence:w.reduce((n,x)=>n+x.confidence,0)/(w.length||1),words:w}}}}}
@@ -6921,7 +6918,7 @@ const btn=document.createElement('button');btn.type='button';btn.className='hp-b
 q('#cmpX').onclick=()=>box.hidden=true;
 const opts=k=>[...q(`[data-model="${k}"]`).options];
 const draw=(el,rows)=>{el.textContent='';const t=el.appendChild(document.createElement('table'));t.style.borderCollapse='collapse';rows.forEach(r=>{const tr=t.insertRow();r.forEach(v=>{const d=tr.insertCell();d.textContent=v;d.style.cssText='border:1px solid #cbd5e1;padding:4px 8px'})})};
-draw(q('#cmpG'),[['モデル','種類','区分','特徴','しくみ'],['Hayabusa 0.2','PDF','無料','万能・安定','重いPDFだけ補助を追加'],['yomiyomi2.5','PDF','無料','手軽な加速','早めに最大2つの補助'],['yomiyomi5.0','PDF','有料','大量ページ向け','200ページ以上は最初から補助2'],['yomiyomi5.5','PDF','有料','軽量抽出','文字の正規化を省略'],['yomiyomi6.0','PDF','有料','出足が速い','100ページ以上は最初から補助2'],['yomiyomi6.5','PDF','有料','最新・全部入り','6.0の並列＋5.5の正規化省略'],['5.0〜6.5の切替','PDF','有料','FAST / PRO / MAX','FAST=補助なし、MAX=100ページから補助'],['Shiden 0.2','OCR','無料','標準','PP-OCRv6'],['aoOCR5.0','OCR','有料','精度重視','自信が低いと高解像度で再読'],['aoOCR5.5','OCR','有料','速度重視','低解像度で読み、不安なら再読'],['aoOCR6.0','OCR','有料','最新・両立','低解像度で読み、厳しい判定で再読、並列多め']]);
+draw(q('#cmpG'),[['モデル','種類','区分','特徴','しくみ'],['Hayabusa 0.2','PDF','無料','万能・安定','重いPDFだけ補助を追加'],['yomiyomi2.5','PDF','無料','手軽な加速','早めに最大2つの補助'],['yomiyomi5.0','PDF','有料','大量ページ向け','待機済みの補助を追加'],['yomiyomi5.5','PDF','有料','軽量抽出','5.0＋文字の正規化を省略'],['yomiyomi6.0','PDF','有料','待機エンジン','待機済みの補助＋正規化省略'],['yomiyomi6.5','PDF','有料','最新・最速設定','FAST/PRO/MAX切替、100ページから即並列'],['Shiden 0.2','OCR','無料','標準','PP-OCRv6'],['aoOCR5.0','OCR','有料','精度重視','自信が低いと高解像度で再読'],['aoOCR5.5','OCR','有料','速度重視','低解像度で読み、不安なら再読'],['aoOCR6.0','OCR','有料','最新・両立','640で読み、厳しい判定で1280再読']]);
 const limit=p=>Promise.race([p,new Promise((_,n)=>setTimeout(()=>n(Error('90秒で時間切れ')),90000))]);
 let busy=false;
 q('#cmpF').onchange=async e=>{const f=e.target.files[0];if(!f||busy)return;busy=true;const old=K.map(k=>localStorage.getItem(TAG+k)),say=t=>q('#cmpS').textContent=t,R=q('#cmpR');R.textContent='';
