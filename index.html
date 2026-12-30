@@ -9,7 +9,7 @@ P.getItem=function(k){return this===ls&&m.has(String(k))?m.get(String(k)):g.call
 P.setItem=function(k,v){if(this!==ls)return s.call(this,k,v);try{s.call(this,k,v);m.delete(String(k))}catch(e){m.set(String(k),String(v))}};
 P.removeItem=function(k){if(this===ls)m.delete(String(k));r.call(this,k)}}catch(e){}})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>読み読み v0.64</title>
+<title>読み読み v0.66</title>
 <link rel="preconnect" href="https://cdnjs.cloudflare.com">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -124,6 +124,7 @@ body.iphone-device #thumbnailList { -webkit-overflow-scrolling: touch; }
 .grade-key{min-width:2.75rem;height:2.75rem;padding:0 .65rem;border-radius:.75rem;border:2px solid #a855f7;background:#fff;color:#3b0764;font-weight:800;font-size:1.125rem;line-height:1;box-shadow:0 1px 2px rgba(0,0,0,.15);cursor:pointer}
 .grade-key:hover{background:#f3e8ff}.grade-key:active{transform:scale(.95)}
 </style>
+<style>.annotation-item .rz{position:absolute;display:none;transform:translate(-50%,-50%);background:#fff;border:2px solid #2563eb;border-radius:3px;touch-action:none;z-index:2}.annotation-item:hover .rz,.annotation-item.sel .rz{display:block}.annotation-item[data-editing] .rz{display:none}</style>
 </head>
 <body class="bg-slate-100 text-slate-900 h-screen flex flex-col overflow-hidden select-none">
 
@@ -1246,7 +1247,7 @@ return `${+(ms * k).toPrecision(4)}${u}`;
 const fmtTime = ms => ms < CLOCK_RES ? `<${unitText(CLOCK_RES)}` : unitText(ms);
 const total = { load: 0, ocr: 0 };
 const totalText = () => `総合処理時間 ${fmtTime(total.load + total.ocr)}（読み込み ${fmtTime(total.load)}＋OCR ${total.ocr ? fmtTime(total.ocr) : 'なし'}）`;
-const VER = 'v0.64';
+const VER = 'v0.66';
 const BENCH_ITEMS = [
 ['open', 'ファイルを開く（全体）'], ['textExtract', 'PDF文字抽出 1ページ'], ['pageRender', 'ページ描画 1ページ'],
 ['layout', '区域・レイアウト解析 1ページ'], ['ocrPage', 'OCR 1ページ'], ['slidePage', 'スライドOCR 1ページ'],
@@ -1565,7 +1566,7 @@ const vp = page.getViewport({ scale });
 const W = Math.round(vp.width), H = Math.round(vp.height);
 let words = [], ud = [];
 try {
-const tc = await page.getTextContent();
+const tc = await page.getTextContent({ disableNormalization: /^yomi(55|65)$/.test(localStorage.getItem('yomiyomi-pdfModel')) });
 self.yyProbe?.('pdf.textContent', clock() - t1);
 ({ words, ud } = uhsplWords(tc.items || [], tc.styles, vp.transform, scale, W, H));
 } catch (_) {}
@@ -1600,8 +1601,11 @@ return () => new Promise(r => { if (ch) { q.push(r); ch.port2.postMessage(0); } 
 })();
 /** 高速モデルの設定 [補助Worker数, 本体レーン数] */
 const UH_TURBO = {yomi25:[2,4]};
+const uhTier = pm => /^yomi(5|55|6|65)$/.test(pm) ? localStorage.getItem('yomiyomi-tier') || 'pro' : '';
+const uhSpawnAt = pm => uhTier(pm) === 'max' ? 100 : ({ arashi: 400, max: 400, yomi25: 400, yomi5: 200, yomi6: 100, yomi65: 100 })[pm] || Infinity;
 function uhsplHelperCount(pages, bytes) {
 const pm = localStorage.getItem('yomiyomi-pdfModel');
+if (uhTier(pm) === 'fast') return 0;
 if (!appState.uhspl || pm === 'suzume' || pm === 'fast' || !UH_TURBO[pm] && pages < ({ arashi: 4, pro: 4, max: 2 }[pm] || 10)) return 0;
 if (UH_TURBO[pm]) return Math.max(0, Math.min(UH_TURBO[pm][0], CORES - 1, pages - 1, Math.floor((IS_APP ? 1.5e9 : 4e8) / Math.max(1, bytes))));
 const lanes = pm === 'max' ? Math.min(12, CORES) : pm === 'pro' ? Math.min(8, Math.max(2, CORES - 1)) : pm === 'arashi' ? Math.min(8, CORES) : appState.uhsplLanes || (IS_APP ? Math.min(8, CORES - 1) : Math.min(4, CORES - 2));
@@ -1654,7 +1658,7 @@ if (this.began) return;
 this.began = clock();
 const pm = localStorage.getItem('yomiyomi-pdfModel');
 for (let i = UH_TURBO[pm] ? UH_TURBO[pm][1] : pm === 'suzume' ? 2 : 4; i > 0; i--) this.lane(this.doc, false);
-if ((pm === 'arashi' || pm === 'max' || UH_TURBO[pm]) && this.helperWanted && this.N >= 400) { this.helpAsked = true; this.spawnHelpers(); }
+if (this.helperWanted && this.N >= uhSpawnAt(pm)) { if (/^yomi/.test(pm)) this.helperWanted = Math.min(this.helperWanted, 2); this.helpAsked = true; this.spawnHelpers(); }
 if (this.N === 0) this.end();
 }
 maybeHelp(ms) {
@@ -3425,7 +3429,7 @@ const hasPages = appState.pages.length > 0;
 $('welcomeScreen').classList.toggle('hidden', hasPages);
 if (!hasPages) { $('primaryPane').classList.add('hidden'); $('primaryPane').classList.remove('flex'); $('pinnedPane').classList.add('hidden'); $('pinnedPane').classList.remove('flex'); }
 updateSidebarVisibility();
-renderSidebarThumbnails();
+if (window.requestIdleCallback) { cancelIdleCallback(window.thumbJob); window.thumbJob = requestIdleCallback(renderSidebarThumbnails, { timeout: 300 }); } else renderSidebarThumbnails();
 for (const idx of [appState.currentPageIndex, appState.isSplitPinOpen ? appState.pinnedPageIndex : null]) { // 見えているのに未描画のページは、すぐ描く
 const pg = idx == null ? null : appState.pages[idx];
 if (pg && pg.pageNo && pg.ensureRender && pg.baseCanvas && !pg.baseCanvas.dataset.ready && !pg._kick) {
@@ -4811,6 +4815,33 @@ const { keys } = GRADES[$('gradeSelect').value];
 $('gradeKeys').innerHTML = keys.split(' ').map(k => `<button type="button" data-tex="${k}" title="${(MATH_WORDS[k] || k).replace(/"/g, '')}" class="grade-key" style="font-family:'BIZ UDPGothic','Noto Sans JP',system-ui,sans-serif">${k}</button>`).join('');
 }
 
+function mathSugar(src) {
+const W = {alpha:'α',beta:'β',gamma:'γ',delta:'δ',Delta:'Δ',theta:'θ',lambda:'λ',mu:'μ',pi:'π',sigma:'σ',omega:'ω',inf:'∞',int:'∫',sum:'Σ'};
+const s0 = src.replace(/<=/g,'≤').replace(/>=/g,'≥').replace(/!=/g,'≠').replace(/->/g,'→').replace(/\+-/g,'±').replace(/\*/g,'×').replace(/</g,'＜').replace(/>/g,'＞').replace(/&/g,'＆').replace(/[A-Za-z]+/g, w => W[w] || w);
+const box = [], A = '(?:\\u0001\\d+\\u0002|[A-Za-z0-9α-ωΔ∞.□]+)(?:[\\^_]\\{[^{}]*\\})*';
+const keep = (v, paren) => '\u0001' + (box.push([v, paren]) - 1) + '\u0002';
+const bare = a => a.replace(/^\u0001(\d+)\u0002$/, (_, i) => box[i][0]);
+const flat = t => {
+t = t.replace(/([\^_])(\u0001\d+\u0002|-?[A-Za-z0-9α-ω∞□]+)/g, (_, op, a) => op + '{' + bare(a) + '}');
+const F = new RegExp(`(${A})/(${A})`);
+while (F.test(t)) t = t.replace(F, (_, a, b) => keep(`\\f{${bare(a)}}{${bare(b)}}`));
+return t;
+};
+let s = s0;
+const P = /(sqrt|vec)?\(([^()]*)\)/;
+while (P.test(s)) s = s.replace(P, (_, f, x) => f ? keep(`\\${f === 'sqrt' ? 'r' : 'v'}{${flat(x)}}`) : keep(flat(x), true));
+const open = t => t.replace(/\u0001(\d+)\u0002/g, (_, i) => box[i][1] ? `(${open(box[i][0])})` : open(box[i][0]));
+return open(flat(s));
+}
+$('gradeKeys').parentElement.insertAdjacentHTML('beforebegin', '<div><p class="text-[11px] font-bold text-slate-500 mb-1">そのまま入力（例: (a+1)/2　sqrt(x)　x^2　pi　&lt;=）Enterで追加</p><input id="mathFree" class="w-full border-2 border-indigo-300 rounded-xl px-2 py-1 text-sm font-bold"><div id="mathFreeView" class="text-xl font-bold text-indigo-950 px-1 min-h-[28px]"></div></div>');
+$('mathFree').addEventListener('input', e => { $('mathFreeView').innerHTML = mathHtml(parseMath(mathSugar(e.target.value))); });
+$('mathFree').addEventListener('keydown', e => {
+e.stopPropagation();
+if (e.key !== 'Enter' || e.isComposing || !e.target.value.trim()) return;
+appState.mathTokens.push({ type: 'raw', val: mathSugar(e.target.value) });
+e.target.value = ''; $('mathFreeView').innerHTML = ''; updateMathBuilderPreview();
+});
+
 function updateMathBuilderPreview() {
 $('mathVisualPreview').innerHTML = mathTokensToHtml(appState.mathTokens);
 $('mathReadingPreview').textContent = `よみかた：${mathTokensToSpoken(appState.mathTokens)}`;
@@ -4962,6 +4993,61 @@ if (!pageObj) return;
 placeCurrentMathOnPage(appState.currentPageIndex, pageObj.width * 0.25, pageObj.height * 0.4);
 });
 
+const clampFs = n => Math.max(12, Math.min(200, Math.round(n)));
+function setBoxWidth(el, anno) {
+if (!anno.w || anno.dir === 'vertical') return;
+el.style.width = anno.w + 'px';
+const b = el.querySelector('.anno-body');
+b.style.display = 'block'; b.style.wordBreak = 'break-all';
+}
+function setupBox(el, anno, zoom) {
+setBoxWidth(el, anno);
+if (appState.selectedAnnotationId === anno.id) el.classList.add('sel');
+const size = Math.max(12, 14 / zoom);
+const show = () => { el.style.fontSize = anno.fontSize + 'px'; setBoxWidth(el, anno); };
+for (const d of anno.dir === 'vertical' ? ['nw','ne','sw','se'] : ['nw','ne','sw','se','w','e']) {
+const h = document.createElement('i');
+h.className = 'rz';
+const x = d.includes('w') ? 0 : 100, y = d.includes('n') ? 0 : d.includes('s') ? 100 : 50;
+h.style.cssText = `left:${x}%;top:${y}%;width:${size}px;height:${size}px;cursor:${d.length === 1 ? 'ew' : d === 'nw' || d === 'se' ? 'nwse' : 'nesw'}-resize`;
+h.addEventListener('pointerdown', e => {
+e.preventDefault(); e.stopPropagation();
+const o = { ...anno }, W = el.offsetWidth, H = el.offsetHeight;
+const move = ev => {
+const dx = (ev.clientX - e.clientX) / zoom * (x ? 1 : -1), dy = (ev.clientY - e.clientY) / zoom * (y ? 1 : -1);
+if (d.length === 1) anno.w = Math.max(40, Math.round(W + dx));
+else {
+anno.fontSize = clampFs(o.fontSize * Math.max((W + dx) / W, (H + dy) / H));
+if (o.w) anno.w = Math.round(o.w * anno.fontSize / o.fontSize);
+}
+show();
+if (!x) anno.x = Math.round(o.x + W - el.offsetWidth);
+if (!y) anno.y = Math.round(o.y + H - el.offsetHeight);
+el.style.left = anno.x * zoom + 'px'; el.style.top = anno.y * zoom + 'px';
+};
+const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); renderAllViews(); };
+addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+});
+el.appendChild(h);
+}
+const r = document.createElement('input');
+r.type = 'range'; r.min = 12; r.max = 200; r.value = anno.fontSize; r.title = '文字の大きさ'; r.style.width = '90px';
+r.oninput = () => { anno.fontSize = +r.value; show(); };
+r.onchange = () => renderAllViews();
+el.querySelector('.anno-del').before(r);
+let t;
+el.addEventListener('wheel', e => {
+if (!e.ctrlKey) return;
+e.preventDefault(); e.stopPropagation();
+anno.fontSize = clampFs(anno.fontSize * (e.deltaY < 0 ? 1.1 : 0.9)); show();
+clearTimeout(t); t = setTimeout(renderAllViews, 300);
+}, { passive: false });
+}
+$('annoFontSize').addEventListener('change', e => {
+const a = appState.pages.flatMap(p => p.annotations || []).find(a => a.id === appState.selectedAnnotationId && a.type === 'text');
+if (a) { a.fontSize = +e.target.value || a.fontSize; renderAllViews(); }
+});
+
 function renderAnnotationsForPane(paneType, pageIdx) {
 const layer = $(`${paneType}AnnotationLayer`);
 const pageObj = appState.pages[pageIdx];
@@ -5015,7 +5101,7 @@ el.dataset.id = anno.id;
 if (appState.selectedAnnotationId === anno.id) el.style.outline = '2px solid #2563eb';
 const xbtn = document.createElement('button'); // いつでも見える大きな✕（タッチでも消せる）
 xbtn.type = 'button'; xbtn.textContent = '✕'; xbtn.title = '消す（Deleteキー）';
-xbtn.style.cssText = 'position:absolute;right:-12px;top:-12px;width:26px;height:26px;border-radius:50%;background:#e11d48;color:#fff;font:800 14px/26px sans-serif;text-align:center;box-shadow:0 1px 4px #0006;writing-mode:horizontal-tb;opacity:.92;padding:0';
+xbtn.style.cssText = 'position:absolute;right:-36px;top:-12px;width:26px;height:26px;border-radius:50%;background:#e11d48;color:#fff;font:800 14px/26px sans-serif;text-align:center;box-shadow:0 1px 4px #0006;writing-mode:horizontal-tb;opacity:.92;padding:0';
 xbtn.addEventListener('click', (e) => { e.stopPropagation(); removeAnnotation(pageObj, anno); });
 el.appendChild(xbtn);
 
@@ -5027,7 +5113,7 @@ if (anno.type === 'text') {
 const stop = (btn, fn) => ctrl.querySelector(btn).addEventListener('click', e => { e.stopPropagation(); annoEdit?.commit(); fn(); renderAllViews(); });
 stop('.anno-dir', () => { anno.dir = anno.dir === 'vertical' ? 'horizontal' : 'vertical'; });
 stop('.anno-smaller', () => { anno.fontSize = Math.max(12, Math.round(anno.fontSize * 0.85)); });
-stop('.anno-bigger', () => { anno.fontSize = Math.min(120, Math.round(anno.fontSize * 1.18)); });
+stop('.anno-bigger', () => { anno.fontSize = Math.min(200, Math.round(anno.fontSize * 1.18)); });
 ctrl.querySelector('.anno-edit').addEventListener('click', e => { e.stopPropagation(); el._startEdit(); });
 // ダブルクリックでその場で書きかえる。始めるときに空白だけの自動枠は、中身を空にして書きはじめられるようにする
 el._startEdit = () => {
@@ -5075,11 +5161,11 @@ removeAnnotation(pageObj, anno);
 });
 
 el.addEventListener('pointerdown', (e) => {
-if (e.target.closest('button')) return;
+if (e.target.closest('button,input')) return;
 e.stopPropagation();
 if (el.dataset.editing) return; // 書いている間は、文字の中でカーソルを動かせるようにする
 appState.selectedAnnotationId = anno.id;
-document.querySelectorAll('.annotation-item').forEach(n => { n.style.outline = n.dataset.id === anno.id ? '2px solid #2563eb' : ''; });
+document.querySelectorAll('.annotation-item').forEach(n => { n.classList.toggle('sel', n.dataset.id === anno.id); n.style.outline = n.dataset.id === anno.id ? '2px solid #2563eb' : ''; });
 const startClientX = e.clientX;
 const startClientY = e.clientY;
 const origX = anno.x;
@@ -5101,6 +5187,7 @@ window.addEventListener('pointermove', onMoveAnno);
 window.addEventListener('pointerup', onUpAnno);
 });
 
+if (anno.type === 'text') setupBox(el, anno, paneZoom);
 layer.appendChild(el);
 });
 }
@@ -6172,8 +6259,15 @@ row++;
 return;
 }
 
-anno.text.split('\n').forEach((line, row) => {
-ctx.fillText(line, anno.x, anno.y + row * lineStep);
+let row = 0;
+const max = anno.w ? anno.w - 18 : Infinity;
+anno.text.split('\n').forEach(line => {
+let cur = '';
+for (const ch of line) {
+if (cur && ctx.measureText(cur + ch).width > max) { ctx.fillText(cur, anno.x, anno.y + row++ * lineStep); cur = ''; }
+cur += ch;
+}
+ctx.fillText(cur, anno.x, anno.y + row++ * lineStep);
 });
 }
 
@@ -6507,6 +6601,7 @@ showToast('テストモードを解除しました');
 }
 
 const NEWS = [
+['v0.66', ['モデルごとの違いを実装し、aoOCR6.0を追加しました','数式をそのまま入力できるようにし、画面の描画順を見直しました']],
 ['v0.62', ['設定に「全体性能チェック」を追加し、詳しいログをコピー・保存できるようにしました']],
 ['v0.61', ['有料版の yomiyomi5.0〜6.0 の並列処理を、ページ量に合わせる方式に変えました','yomiyomi6.5 を追加し、FAST・PRO・MAX を切り替えられるようにしました']],
 ['v0.60', ['OCRで同じページの画素解析を繰り返さないようにしました','画面の部品をPDFの部品より先に読み込むようにしました']],
@@ -6726,7 +6821,7 @@ if(!v&&run&&/^[!-~]$/.test(text)){run.text+=text;run.bbox.x1=x+z*bw|0;return}
 run=!v&&/^[!-~]$/.test(text);
 out.push({i:bi,text,confidence:conf,ocrOrientation:v?'vertical':'horizontal',bbox:v?{x0:x|0,x1:x+bw|0,y0:y+a*bh|0,y1:y+z*bh|0}:{x0:x+a*bw|0,x1:x+z*bw|0,y0:y|0,y1:y+bh|0}});if(run)run=out[out.length-1]})}
 return out}
-function ppSize(){const c=navigator.hardwareConcurrency||2,m=navigator.deviceMemory||8;if(/iPhone|iPad|Android/.test(navigator.userAgent)||navigator.gpu&&(c<8||m<8))return 1;return /^(fast|max)$/.test(ocrModel())&&m>=8?Math.max(1,Math.min(7,c-1)):Math.max(1,Math.min(m<8?3:5,c>>1))}
+function ppSize(){const c=navigator.hardwareConcurrency||2,m=navigator.deviceMemory||8;if(/iPhone|iPad|Android/.test(navigator.userAgent)||navigator.gpu&&(c<8||m<8))return 1;return /^(fast|max|ao6)$/.test(ocrModel())&&m>=8?Math.max(1,Math.min(7,c-1)):Math.max(1,Math.min(m<8?3:5,c>>1))}
 // 文字を切らないよう、横一面が無地で十分に広い行間だけを境目にする
 function ppCuts(src,max,ink){const W=src.width,H=src.height,n=Math.min(max,H/300|0);if(n<2||appState.direction==='vertical')return null;
 const th=estimateTextHeight(ink||analyzePageInk(src));if(!th)return null;
@@ -6750,19 +6845,19 @@ if(cuts){const W=src.width,long=Math.max(W,src.height);return(await Promise.all(
 const n=solo?Math.max(1,free.length):1,r=await Promise.all(Array.from({length:n},async(_,k)=>one(await createImageBitmap(src),side,raw,[k,n])));return n>1?r.flat().sort((a,b)=>a.i-b.i):r[0]}}
 let gpuBusy=0,gpuQueue=Promise.resolve();
 async function shiden(src,ink){const P=await loadPP(),mode=ocrModel(),long=Math.max(src.width,src.height),
-base={fast:640,pro:1280,max:960}[mode]||{speed:736,max:1280}[appState.ocrAccuracy]||960,
+base={fast:640,pro:1280,max:960,ao55:736,ao6:960}[mode]||{speed:736,max:1280}[appState.ocrAccuracy]||960,
 th=mode==='pro'||mode==='shiden'&&appState.ocrAccuracy==='max'?0:estimateTextHeight(ink||(ink=analyzePageInk(src))),
-side=th?Math.min(base,Math.max(mode==='fast'?480:640,Math.round(long*(mode==='fast'?22:28)/th))):base;
+side=th?Math.min(base,Math.max(mode==='fast'?480:/^ao(55|6)$/.test(mode)?560:640,Math.round(long*(mode==='fast'?22:/^ao(55|6)$/.test(mode)?24:28)/th))):base;
 const run=async side=>{const solo=appState.pages.filter(p=>/queued|running/.test(p.ocrMethod)).length<2;
 if(P.pool)return P.pool(src,side,self.noLineCache,solo,ink);
 if(gpuBusy&&!solo&&P.makeCpu){if(!P.cpuTry){P.cpuTry=1;P.makeCpu().then(f=>P.cpu=f).catch(console.warn)}if(P.cpu)return P.cpu(src,side,self.noLineCache,false)}
 gpuBusy++;const job=gpuQueue.then(()=>{self.ppSide=side;return ppRun(src)});gpuQueue=job.catch(()=>{});try{return await job}finally{gpuBusy--}};
 const T0=clock(),first=await run(side);self.yyProbe?.('ocr.infer',clock()-T0);
-if(mode!=='max'||side>=Math.min(1600,long))return first;
+if(!/^(max|ao|ao55|ao6)$/.test(mode)||side>=Math.min(1600,long))return first;
 // MAX: 文字数で重み付けした自信度が低いときだけ、高解像度で読み直して良い方を採る
 const score=a=>a.reduce((n,x)=>n+x.confidence*x.text.length,0)/(a.reduce((n,x)=>n+x.text.length,0)||1);
-if(score(first)>=92)return first;
-const again=await run(1600);
+if(score(first)>=(mode==='ao6'?95:92))return first;
+const again=await run(mode==='ao55'?1280:1600);
 return score(again)>score(first)&&again.length>=first.length*.9?again:first}
 function shidenWorker(){return{shiden:true,setParameters:async()=>{},recognize:async img=>{const w=await shiden(await createImageBitmap(img instanceof Uint8Array?new Blob([img],{type:'image/bmp'}):img));
 return{data:{tsv:w.map(x=>{const b=x.bbox;return['5',1,1,1,1,1,b.x0,b.y0,b.x1-b.x0,b.y1-b.y0,x.confidence,x.text].join('\t')}).join('\n'),text:w.map(x=>x.text).join(''),confidence:w.reduce((n,x)=>n+x.confidence,0)/(w.length||1),words:w}}}}}
@@ -6804,7 +6899,7 @@ for(const o of (await all()).slice(5))await req((await store('readwrite')).delet
 const warm=()=>{try{acquireOcrWorkers(appState.direction==='vertical'?'vertical':'horizontal',appState.perfConfig.workerCount||2).catch(()=>{})}catch(e){}};
 const ADMIN=false;
 {const add=(k,v,t,lock)=>{const s=document.querySelector(`[data-model="${k}"]`),o=new Option(t+(lock?'（🔒有料）':''),v);o.disabled=lock;s.add(o);const cur=localStorage.getItem('yomiyomi-'+k);if(cur===v&&!lock)s.value=v;else if(cur===v||!s.value)s.selectedIndex=0};
-add('pdfModel','yomi25','yomiyomi2.5（無料）',false);add('pdfModel','yomi5','yomiyomi5.0',!ADMIN);add('pdfModel','yomi55','yomiyomi5.5',!ADMIN);add('pdfModel','yomi6','yomiyomi6.0',!ADMIN);add('pdfModel','yomi65','yomiyomi6.5',!ADMIN);add('ocrModel','ao','aoOCR5.0',!ADMIN);add('ocrModel','ao55','aoOCR5.5',!ADMIN)}
+add('pdfModel','yomi25','yomiyomi2.5（無料）',false);add('pdfModel','yomi5','yomiyomi5.0',!ADMIN);add('pdfModel','yomi55','yomiyomi5.5',!ADMIN);add('pdfModel','yomi6','yomiyomi6.0',!ADMIN);add('pdfModel','yomi65','yomiyomi6.5',!ADMIN);add('ocrModel','ao','aoOCR5.0',!ADMIN);add('ocrModel','ao55','aoOCR5.5',!ADMIN);add('ocrModel','ao6','aoOCR6.0',!ADMIN)}
 const paidM=v=>/^yomi(5|55|6|65)$/.test(v),swRows=[],swPaint=()=>swRows.forEach(f=>f());
 const mkSwitch=()=>{const s=document.querySelector('[data-model="pdfModel"]'),box=document.createElement('div');box.style.cssText='display:flex;flex-wrap:wrap;gap:6px;margin:8px 0';
 const mk=(txt,sel,off,go)=>{const b=document.createElement('button');b.type='button';b.textContent=txt;b.disabled=off;b.setAttribute('aria-pressed',sel);b.style.cssText='padding:6px 12px;border-radius:999px;border:1px solid #94a3b8;font-weight:700;'+(sel?'background:#2563eb;color:#fff;':'')+(off?'opacity:.45;':'');b.onclick=()=>{go();swPaint()};box.append(b)};
@@ -6826,7 +6921,7 @@ const btn=document.createElement('button');btn.type='button';btn.className='hp-b
 q('#cmpX').onclick=()=>box.hidden=true;
 const opts=k=>[...q(`[data-model="${k}"]`).options];
 const draw=(el,rows)=>{el.textContent='';const t=el.appendChild(document.createElement('table'));t.style.borderCollapse='collapse';rows.forEach(r=>{const tr=t.insertRow();r.forEach(v=>{const d=tr.insertCell();d.textContent=v;d.style.cssText='border:1px solid #cbd5e1;padding:4px 8px'})})};
-draw(q('#cmpG'),[['モデル','種類','区分','しくみ'],['Hayabusa 0.2','PDF','無料','標準・自動調整'],['yomiyomi2.5','PDF','無料','最大2つの手伝いワーカーを早めに起動'],['yomiyomi6.5','PDF','有料','適応並列の調整版'],['yomiyomi5.0','PDF','有料','全コアですぐ並列'],['yomiyomi5.5','PDF','有料','5.0＋文字の正規化を省略'],['yomiyomi6.0','PDF','有料','待機エンジンで1ページ目から並列'],['Shiden 0.2','OCR','無料','標準（PP-OCRv6）'],['aoOCR5.0','OCR','有料','自信が低いページを高解像度で再読'],['aoOCR5.5','OCR','有料','低解像度で速く読み、不安なら再読']]);
+draw(q('#cmpG'),[['モデル','種類','区分','特徴','しくみ'],['Hayabusa 0.2','PDF','無料','万能・安定','重いPDFだけ補助を追加'],['yomiyomi2.5','PDF','無料','手軽な加速','早めに最大2つの補助'],['yomiyomi5.0','PDF','有料','大量ページ向け','200ページ以上は最初から補助2'],['yomiyomi5.5','PDF','有料','軽量抽出','文字の正規化を省略'],['yomiyomi6.0','PDF','有料','出足が速い','100ページ以上は最初から補助2'],['yomiyomi6.5','PDF','有料','最新・全部入り','6.0の並列＋5.5の正規化省略'],['5.0〜6.5の切替','PDF','有料','FAST / PRO / MAX','FAST=補助なし、MAX=100ページから補助'],['Shiden 0.2','OCR','無料','標準','PP-OCRv6'],['aoOCR5.0','OCR','有料','精度重視','自信が低いと高解像度で再読'],['aoOCR5.5','OCR','有料','速度重視','低解像度で読み、不安なら再読'],['aoOCR6.0','OCR','有料','最新・両立','低解像度で読み、厳しい判定で再読、並列多め']]);
 const limit=p=>Promise.race([p,new Promise((_,n)=>setTimeout(()=>n(Error('90秒で時間切れ')),90000))]);
 let busy=false;
 q('#cmpF').onchange=async e=>{const f=e.target.files[0];if(!f||busy)return;busy=true;const old=K.map(k=>localStorage.getItem(TAG+k)),say=t=>q('#cmpS').textContent=t,R=q('#cmpR');R.textContent='';
