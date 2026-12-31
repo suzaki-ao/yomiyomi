@@ -9,7 +9,7 @@ P.getItem=function(k){return this===ls&&m.has(String(k))?m.get(String(k)):g.call
 P.setItem=function(k,v){if(this!==ls)return s.call(this,k,v);try{s.call(this,k,v);m.delete(String(k))}catch(e){m.set(String(k),String(v))}};
 P.removeItem=function(k){if(this===ls)m.delete(String(k));r.call(this,k)}}catch(e){}})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>読み読み v0.69</title>
+<title>読み読み v0.70</title>
 <link rel="preconnect" href="https://cdnjs.cloudflare.com">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -125,6 +125,7 @@ body.iphone-device #thumbnailList { -webkit-overflow-scrolling: touch; }
 .grade-key:hover{background:#f3e8ff}.grade-key:active{transform:scale(.95)}
 </style>
 <style>.annotation-item .rz{position:absolute;display:none;transform:translate(-50%,-50%);background:#fff;border:2px solid #2563eb;border-radius:3px;touch-action:none;z-index:2}.annotation-item:hover .rz,.annotation-item.sel .rz{display:block}.annotation-item[data-editing] .rz{display:none}</style>
+<script>(()=>{const u=navigator.userAgent;window.YY_OS=/iPhone|iPad|iPod/.test(u)||/Macintosh/.test(u)&&navigator.maxTouchPoints>1?'ios':/Android/.test(u)?'android':'pc';document.documentElement.dataset.os=window.YY_OS})();</script>
 </head>
 <body class="bg-slate-100 text-slate-900 h-screen flex flex-col overflow-hidden select-none">
 
@@ -1233,7 +1234,7 @@ const fmtTime = ms => ms < CLOCK_RES ? `<${unitText(CLOCK_RES)}` : unitText(ms);
 const total = { load: 0, ocr: 0 }, pageEng = new WeakMap();
 const pageTime = page => { const [en, t0] = pageEng.get(page) || [], at = en?.results?.[page.pageNo]?.at; return at ? `開いてから ${fmtTime(at - t0)}` : `読み込み ${fmtTime(page.loadDurationSec * 1000)}`; };
 const totalText = () => total.pending ? `全ページを読み込み中…（最初の表示 ${fmtTime(total.first)}）` : `総合処理時間 ${fmtTime(total.load + total.ocr)}（読み込み ${fmtTime(total.load)}＋OCR ${total.ocr ? fmtTime(total.ocr) : 'なし'}）`;
-const VER = 'v0.69';
+const VER = 'v0.70';
 const BENCH_ITEMS = [
 ['open', 'ファイルを開く（全体）'], ['textExtract', 'PDF文字抽出 1ページ'], ['pageRender', 'ページ描画 1ページ'],
 ['layout', '区域・レイアウト解析 1ページ'], ['ocrPage', 'OCR 1ページ'], ['slidePage', 'スライドOCR 1ページ'],
@@ -4361,6 +4362,17 @@ const val = $('annoTextInput').value.trim();
 if (appState.toolMode !== 'text') setToolMode('text');
 addTextAnnotation(pageIdx, pos.x, pos.y, val || '\u3000', !val);
 }); }
+stage.addEventListener('pointerdown', e => { if (document.documentElement.classList.contains('yy-placing') && !e.target.closest('.annotation-item')) e.stopImmediatePropagation(); }, true);
+stage.addEventListener('click', e => { // ＋ボタン（スマホ・タブレット）：タップした場所にテキストボックスを作る
+if (!document.documentElement.classList.contains('yy-placing') || e.target.closest('.annotation-item')) return;
+const pageIdx = getPageIndexForPane();
+if (pageIdx === null || !appState.pages[pageIdx]) return;
+e.stopImmediatePropagation(); window.yyPlace(false);
+const pos = getCanvasCoords(e), val = $('annoTextInput').value.trim();
+if (appState.toolMode !== 'text') setToolMode('text');
+const made = addTextAnnotation(pageIdx, pos.x, pos.y, val || '\u3000', !val);
+if (made && !val) beginAnnoEdit(made.id); // iOSはタップ直後でないとキーボードが出ない
+}, true);
 
 stage.addEventListener('pointermove', onMove);
 window.addEventListener('pointerup', onUp);
@@ -5521,7 +5533,7 @@ return s
 
 function buildSpeechChunks(text, pauseAtPunctuation) {
 const rawPieces = pauseAtPunctuation
-? text.split(/(?<=[。．！？!?\.、，,])/)
+? (text.match(/[^。．！？!?\.、，,]*[。．！？!?\.、，,]|[^。．！？!?\.、，,]+/g) || [text])
 : [text];
 const chunks = [];
 
@@ -6622,7 +6634,7 @@ showToast('テストモードを解除しました');
 }
 
 const NEWS = [
-['v0.69', ['処理時間の表示を修正（全ページがそろうまでを計測）', '使い方ガイドを図と読み上げボタン入りに作り直し']],
+['v0.70',['使い方ガイドを「図説」と「文章」で切り替えできるようにし、文章も読み上げできます', 'HTML版はiPhone・iPad・Androidに合わせて、＋ボタンや音声モデルを切り替えます']],['v0.69', ['処理時間の表示を修正（全ページがそろうまでを計測）', '使い方ガイドを図と読み上げボタン入りに作り直し']],
 ['v0.68', ['自動テキストボックス：文字が書かれているカッコ・欄には置かないように', 'Tab / Shift+Tabで次の入力欄へ移動', 'OCRの高速化（読み取り解像度の調整・起動時の準備運転）']],
 ['v0.67', ['Tキーでマウスの位置にテキストボックスを追加（クリックでの追加は廃止）', '数式をそのまま入力できるようにし、aoOCR6.0を追加', '画面の描画順を見直しました']],
 ['v0.62', ['設定に「全体性能チェック」を追加し、詳しいログをコピー・保存できるようにしました']],
@@ -6844,7 +6856,7 @@ if(!v&&run&&/^[!-~]$/.test(text)){run.text+=text;run.bbox.x1=x+z*bw|0;return}
 run=!v&&/^[!-~]$/.test(text);
 out.push({i:bi,text,confidence:conf,ocrOrientation:v?'vertical':'horizontal',bbox:v?{x0:x|0,x1:x+bw|0,y0:y+a*bh|0,y1:y+z*bh|0}:{x0:x+a*bw|0,x1:x+z*bw|0,y0:y|0,y1:y+bh|0}});if(run)run=out[out.length-1]})}
 return out}
-function ppSize(){const c=navigator.hardwareConcurrency||2,m=navigator.deviceMemory||8;if(/iPhone|iPad|Android/.test(navigator.userAgent)||navigator.gpu&&(c<8||m<8))return 1;return /^(fast|max)$/.test(ocrModel())&&m>=8?Math.max(1,Math.min(7,c-1)):Math.max(1,Math.min(m<8?3:5,c>>1))}
+function ppSize(){const c=navigator.hardwareConcurrency||2,m=navigator.deviceMemory||8;if((window.YY_OS!=='pc')||navigator.gpu&&(c<8||m<8))return 1;return /^(fast|max)$/.test(ocrModel())&&m>=8?Math.max(1,Math.min(7,c-1)):Math.max(1,Math.min(m<8?3:5,c>>1))}
 // 文字を切らないよう、横一面が無地で十分に広い行間だけを境目にする
 function ppCuts(src,max,ink){const W=src.width,H=src.height,n=Math.min(max,H/300|0);if(n<2||appState.direction==='vertical')return null;
 const th=estimateTextHeight(ink||analyzePageInk(src));if(!th)return null;
@@ -6890,7 +6902,8 @@ if(location.port==='47831')setInterval(()=>fetch('/ping').catch(()=>{}),20000);
 const r=indexedDB.open('yomiyomi-model',1);r.onupgradeneeded=()=>r.result.createObjectStore('m');r.onsuccess=()=>{const q=r.result.transaction('m').objectStore('m').count();
 q.onsuccess=()=>{if((q.result<2&&!window.__LOCAL)||ocrModel()==='kaede')return;const c=document.createElement('canvas');c.width=1240;c.height=1754;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,1240,1754);x.fillStyle='#000';x.font='30px sans-serif';for(let j=0;j<24;j++)x.fillText('読み読みの準備 ABC 123',60,80+j*66);shiden(c).catch(()=>{})}}}catch(e){}});
 function voiceEngine(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let m=localStorage.getItem('yomiyomi-voice')||'auto';
-if(m==='auto')m=SR&&!window.__LOCAL?'tsubame':navigator.gpu&&!/iPhone|iPad|Android/.test(navigator.userAgent)?'koto':'hibiki';
+if(window.YY_OS!=='pc'&&(m==='ryujin'||window.YY_OS==='ios'&&m==='koto'))m='auto';
+ if(m==='auto')m=SR&&!window.__LOCAL?'tsubame':navigator.gpu&&!(window.YY_OS!=='pc')?'koto':'hibiki';
 if(m==='tsubame')return SR;const id='onnx-community/whisper-'+{hibiki:'base',koto:'small',ryujin:'large-v3-turbo'}[m];
 const load=async()=>{const {pipeline}=await import(CDN+'@huggingface/transformers@3.8.1'),gpu=!!navigator.gpu,pool=window.asr||(window.asr={});
 const run=await(pool[id]||(pool[id]=pipeline('automatic-speech-recognition',id,{session_options:{logSeverityLevel:3},device:gpu?'webgpu':'wasm',dtype:gpu?{encoder_model:'fp32',decoder_model_merged:'q4'}:'q8'}).catch(e=>{delete pool[id];throw e})));
@@ -7063,6 +7076,51 @@ finally{Object.assign(window,orig);cur=halt?'中止しました':'完了';paint(
 stop.onclick=()=>{halt=true;log('中止します（今の項目が終わりしだい）')};
 copy.onclick=()=>navigator.clipboard.writeText(pre.textContent).then(()=>copy.textContent='コピーしました').catch(()=>copy.textContent='コピーできません。保存を使ってください');
 save.onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([pre.textContent],{type:'text/plain'}));a.download=`yomiyomi-perf-${VER}-${IS_APP?'app':'site'}-${Date.now()}.txt`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
+})();
+</script>
+<style>.yy-seg{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.yy-seg button,.yy-p button{font-weight:800;font-size:15px;border:2px solid #059669;border-radius:99px;padding:6px 16px;background:#fff;color:#065f46}.yy-seg button[aria-pressed=true]{background:#059669;color:#fff}.yy-t{font-size:18px;line-height:2;letter-spacing:.04em;color:#1e293b}.yy-p{border-left:6px solid #a7f3d0;padding:4px 14px;margin:0 0 16px}.yy-p h3{font-weight:800;font-size:20px}.yy-p.on{background:#fef9c3;border-color:#059669}.yy-t[hidden],.g[hidden]{display:none}#yyAdd{position:fixed;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(84px + env(safe-area-inset-bottom,0px));width:60px;height:60px;border-radius:50%;border:3px solid #fff;background:#059669;color:#fff;font-size:32px;line-height:1;box-shadow:0 6px 18px #0004;z-index:40}#yyAdd.on{background:#b45309}[data-os=ios] .annotation-item,[data-os=android] .annotation-item{touch-action:none}</style>
+<script>
+(()=>{
+const os=window.YY_OS||'pc',touch=os!=='pc',g=document.querySelector('.g');
+if(g){
+const card=(h,say,steps)=>`<h3>${h}<button type="button" class="g-say" data-t="${say}">🔊 聞く</button></h3><span class="g-f">${steps.map(s=>`<span>${s}</span>`).join('<i>→</i>')}</span>`;
+const T=['PDFや画像を「ひらく」から入れると、ページが画面に表示されます。',
+'ふだんは「直」で読み取るので、すぐに読めるようになります。文字がおかしいときは「精密高速OCR」に切り替えて、読み直してください。',
+'読みたいところを指やマウスで囲むと、その部分を声で読み上げます。',
+'書きたい場所にマウスを置いて、Tキーを押すと入力欄が出ます。クリックだけでは増えません。数式もそのまま打てます。',
+'Tabキーで次の欄へ進みます。Shiftキーを押しながらTabキーを押すと、前の欄へ戻ります。',
+'設定で「自動テキストボックス」をオンにすると、空いている欄に入力欄が自動で出ます。文字がある欄には出ません。',
+'ペン、数式、計算用紙が使えます。書いたものはPNGやPDFで保存できます。',
+'色のフィルター、ガイド線、読みやすい書体を使って、自分に合った見た目にできます。',
+'総合処理時間は、ファイルを開いてから全部のページがそろうまでの時間です。各ページの「開いてから」は、そのページがそろった時間です。',
+'小さい字や薄い字は、性能を「高精細」にします。たて書きの文章は、向きを「縦書き」にしてから、もう一度読み取ります。'];
+if(touch){
+T[3]='画面右下の「＋」ボタンを押してから、書きたい場所をタップすると入力欄が出ます。数式もそのまま打てます。';
+T[4]='次の欄に書くときは、その欄を指で直接タップします。';
+const c=g.children;
+if(c[4]){c[3].innerHTML=card('④ 文字を書く（＋ボタン）',T[3],['<b>＋</b>ボタンを押す','<b>👆</b>場所をタップ','<b>✏️</b>入力欄が出る']);c[4].innerHTML=card('⑤ 次の欄へ',T[4],['<b>👆</b>次の欄をタップ','<b>✏️</b>書ける']);}
+}
+const seg=document.createElement('div');seg.className='yy-seg';
+seg.innerHTML='<button type="button" data-v="zu">🖼 図説</button><button type="button" data-v="bun">📝 文章</button>';
+const t=document.createElement('div');t.className='yy-t';
+t.innerHTML='<div class="yy-seg"><button type="button" data-all>🔊 ぜんぶ聞く</button><button type="button" data-stop>■ 止める</button></div>'+[...g.children].map((c,i)=>`<section class="yy-p"><h3>${c.querySelector('h3').firstChild.textContent.trim()}</h3><p>${T[i]||''}</p><button type="button" data-one>🔊 聞く</button></section>`).join('');
+g.before(seg);g.after(t);
+const stop=()=>{window.speechSynthesis?.cancel();t.querySelectorAll('.on').forEach(e=>e.classList.remove('on'))};
+const say=list=>{if(!window.speechSynthesis)return;stop();list.forEach(s=>{const v=new SpeechSynthesisUtterance(s.querySelector('h3').textContent.replace(/^\S+\s/,'')+'。'+s.querySelector('p').textContent);v.lang='ja-JP';v.rate=0.9;v.onstart=()=>s.classList.add('on');v.onend=v.onerror=()=>s.classList.remove('on');speechSynthesis.speak(v)})};
+const show=m=>{stop();g.hidden=m==='bun';t.hidden=m!=='bun';seg.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===m));try{localStorage.setItem('yomiyomi-help-view',m)}catch{}};
+seg.onclick=e=>{const b=e.target.closest('[data-v]');if(b)show(b.dataset.v)};
+t.onclick=e=>{if(e.target.closest('[data-all]'))say([...t.querySelectorAll('.yy-p')]);else if(e.target.closest('[data-stop]'))stop();else if(e.target.closest('[data-one]'))say([e.target.closest('.yy-p')])};
+const hp=document.getElementById('helpPage');let open=false;if(hp)new MutationObserver(()=>{const o=!hp.classList.contains('hidden');if(open&&!o)stop();open=o}).observe(hp,{attributeFilter:['class']});
+let m='zu';try{m=localStorage.getItem('yomiyomi-help-view')||m}catch{}show(m);
+}
+if(touch){
+for(const v of os==='ios'?['ryujin','koto']:['ryujin']){const o=document.querySelector(`select[data-model="voice"] option[value="${v}"]`);if(o){o.disabled=true;o.textContent+='（この端末では使えません）'}}
+const b=document.createElement('button');b.id='yyAdd';b.type='button';
+window.yyPlace=on=>{document.documentElement.classList.toggle('yy-placing',on);b.classList.toggle('on',on);b.textContent=on?'✕':'＋';b.setAttribute('aria-label',on?'追加をやめる':'テキストボックスを追加')};
+window.yyPlace(false);
+b.onclick=()=>{const on=!b.classList.contains('on');window.yyPlace(on);if(on)window.showToast?.('書きたい場所をタップしてください')};
+document.body.appendChild(b);
+}
 })();
 </script>
 </body>
