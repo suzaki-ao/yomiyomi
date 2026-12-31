@@ -9,7 +9,7 @@ P.getItem=function(k){return this===ls&&m.has(String(k))?m.get(String(k)):g.call
 P.setItem=function(k,v){if(this!==ls)return s.call(this,k,v);try{s.call(this,k,v);m.delete(String(k))}catch(e){m.set(String(k),String(v))}};
 P.removeItem=function(k){if(this===ls)m.delete(String(k));r.call(this,k)}}catch(e){}})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>読み読み v0.67</title>
+<title>読み読み v0.69</title>
 <link rel="preconnect" href="https://cdnjs.cloudflare.com">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -1145,22 +1145,7 @@ Apple Pencil・指・マウスで直接メモや筆算を書き込めます。�
 </div>
 
 <div class="p-4 sm:p-7 overflow-y-auto space-y-5 text-sm text-slate-700 leading-relaxed">
-<div class="grid md:grid-cols-2 gap-3">
-<section class="bg-blue-50 border border-blue-200 rounded-2xl p-4 space-y-1.5"><h3 class="font-round font-extrabold text-blue-950 text-base">📂 ひらく</h3><p>PDFや画像をまとめて開けます。カメラ撮影やページ追加にも対応しています。</p></section>
-<section class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-1.5"><h3 class="font-round font-extrabold text-emerald-950 text-base">⚡ 読み取り方式（直／精密高速OCR）</h3><p>画面上部の小さなボタンで切り替えます。初期は「直」で、文字データのあるPDFはほぼ一瞬で読み込みます。プリンタやスキャナの文字データが不正確なときは「精密高速OCR」を選ぶと、画像から読み直します。</p></section>
-<section class="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-1.5"><h3 class="font-round font-extrabold text-amber-950 text-base">🔊 読み上げ</h3><p>読みたい範囲を囲む、または区域ごとのボタンで読み上げます。選んだ範囲は水色で表示され、文字は透けて見えます。速さの調整、一時停止、再開ができます。</p></section>
-<section class="bg-violet-50 border border-violet-200 rounded-2xl p-4 space-y-1.5"><h3 class="font-round font-extrabold text-violet-950 text-base">✍️ 書き込み・ノート</h3><p>文字、ペン、数式、計算用紙を使えます。完成したページはPNGやPDFで保存できます。</p></section>
-<section class="bg-sky-50 border border-sky-200 rounded-2xl p-4 space-y-1.5"><h3 class="font-round font-extrabold text-sky-950 text-base">👁️ 見やすさ補助</h3><p>紙の色フィルター、読み取りガイド線、読みやすい書体などで、見え方を調整できます。</p></section>
-<section class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-1.5"><h3 class="font-round font-extrabold text-slate-900 text-base">📴 オフライン対応</h3><p>アプリ版では、読み込み・OCR・読み上げ・書き込み・保存のすべてをインターネットなしで使えます。</p></section>
-</div>
-<section class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-1.5">
-<h3 class="font-round font-extrabold text-slate-900 text-base">うまく読めないとき</h3>
-<ul class="list-disc pl-5 space-y-1">
-<li>文字が崩れて読まれるときは、読み取り方式を「精密高速OCR」にしてください。</li>
-<li>小さい・薄い文字は右上の「性能」を「高精細」に、縦書きは向きを「縦書き」にして再解析してください。</li>
-<li>読み上げ内容は、必要に応じて画面の文字ともあわせて確認してください。</li>
-</ul>
-</section>
+<style>.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;font-size:17px;line-height:1.8;letter-spacing:.04em}.g-c{border:3px solid #a7f3d0;border-radius:20px;padding:14px;background:#fffdf5;color:#1e293b}.g-c h3{display:flex;justify-content:space-between;font-weight:800;font-size:20px;margin-bottom:8px}.g-say{font-size:14px;border:2px solid #059669;border-radius:99px;padding:0 12px;background:#fff}.g-f{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0}.g-f>span{display:flex;flex-direction:column;align-items:center;min-width:76px;padding:6px 8px;border-radius:14px;background:#fff;border:2px solid #cbd5e1;font-size:14px;font-weight:700}.g-f b{font-size:30px}.g-f i{font-style:normal;font-size:24px;color:#059669}kbd{border:2px solid #334155;border-bottom-width:5px;border-radius:8px;padding:0 10px;background:#fff}</style><div class="g"><section class="g-c"><h3>① ひらく<button type="button" class="g-say" data-t="ピーディーエフや画像を入れると、ページが表示されます。" aria-label="声で聞く">🔊 聞く</button></h3><span class="g-f"><span><b>📄</b>PDF・画像</span><i>→</i><span><b>📂</b>ひらく</span><i>→</i><span><b>📖</b>表示</span></span></section><section class="g-c"><h3>② 読み取り<button type="button" class="g-say" data-t="ふだんは直。文字がおかしいときは、精密高速OCRにします。" aria-label="声で聞く">🔊 聞く</button></h3><span class="g-f"><span><b>📄</b>直（ふだん）</span><i>→</i><span><b>⚡</b>すぐ読める</span></span><span class="g-f"><span><b>😵</b>文字がおかしい</span><i>→</i><span><b>🔍</b>精密高速OCR</span><i>→</i><span><b>✅</b>読み直す</span></span></section><section class="g-c"><h3>③ 聞く<button type="button" class="g-say" data-t="読みたいところを囲むと、声で読みます。" aria-label="声で聞く">🔊 聞く</button></h3><span class="g-f"><span><b>⬚</b>囲む</span><i>→</i><span><b>🔊</b>聞こえる</span></span></section><section class="g-c"><h3>④ 文字を書く（Tキー）<button type="button" class="g-say" data-t="書きたい場所にマウスを置いて、ティーのキーを押します。" aria-label="声で聞く">🔊 聞く</button></h3><span class="g-f"><span><b>🖱️</b>マウスを置く</span><i>→</i><span><b><kbd>T</kbd></b>押す</span><i>→</i><span><b>✏️</b>入力欄が出る</span></span><p>クリックだけでは増えません。数式もそのまま打てます。</p></section><section class="g-c"><h3>⑤ 次の欄へ（Tabキー）<button type="button" class="g-say" data-t="タブキーで次の欄へ。シフトを押しながらタブで、前の欄へ戻ります。" aria-label="声で聞く">🔊 聞く</button></h3><span class="g-f"><span><b>▭</b>いまの欄</span><i>→</i><span><b><kbd>Tab</kbd></b>次へ</span><i>→</i><span><b>▭</b>次の欄</span></span><span class="g-f"><span><b><kbd>Shift</kbd>＋<kbd>Tab</kbd></b>前へもどる</span></span></section><section class="g-c"><h3>⑥ 自動テキストボックス<button type="button" class="g-say" data-t="設定でオンにすると、空いている欄に入力欄が出ます。文字がある欄には出ません。" aria-label="声で聞く">🔊 聞く</button></h3><p>⚙️設定 → 自動テキストボックスをオン</p><span class="g-f"><span><b>（　　）</b>空っぽ</span><i>→</i><span><b>⭕</b>欄が出る</span></span><span class="g-f"><span><b>（山）</b>文字あり</span><i>→</i><span><b>❌</b>出ない</span></span></section><section class="g-c"><h3>⑦ 書いて保存<button type="button" class="g-say" data-t="ペン、数式、計算用紙が使えます。ピーエヌジーやピーディーエフで保存できます。" aria-label="声で聞く">🔊 聞く</button></h3><span class="g-f"><span><b>🖊️</b>ペン・計算用紙</span><i>→</i><span><b>💾</b>PNG・PDF</span></span></section><section class="g-c"><h3>👁️ 見やすくする<button type="button" class="g-say" data-t="色のフィルター、ガイド線、読みやすい書体が使えます。" aria-label="声で聞く">🔊 聞く</button></h3><span class="g-f"><span><b>🎨</b>色</span><span><b>📏</b>ガイド線</span><span><b>🔤</b>書体</span></span></section><section class="g-c"><h3>⏱️ 時間の見方<button type="button" class="g-say" data-t="総合処理時間は、全部のページがそろうまでの時間です。" aria-label="声で聞く">🔊 聞く</button></h3><span class="g-f"><span><b>📂</b>開く</span><i>→</i><span><b>1️⃣</b>最初の表示</span><i>→</i><span><b>🏁</b>全ページ完了</span></span><p>各ページの「開いてから」は、そのページがそろった時間です。</p></section><section class="g-c"><h3>😵 読めないとき<button type="button" class="g-say" data-t="小さい字は高精細。たての文章は縦書きにして、もう一度読みます。" aria-label="声で聞く">🔊 聞く</button></h3><span class="g-f"><span><b>🐜</b>小さい・薄い</span><i>→</i><span><b>🔍</b>性能「高精細」</span></span><span class="g-f"><span><b>↕️</b>たて書き</span><i>→</i><span><b>📐</b>向き「縦書き」</span></span></section></div><p>📴 アプリ版はインターネットなしで使えます。</p><script>document.addEventListener('click',e=>{const b=e.target.closest('.g-say');if(b||e.target.closest('#btnCloseHelpPage'))speechSynthesis.cancel();if(b){const u=new SpeechSynthesisUtterance(b.dataset.t);u.lang='ja-JP';u.rate=0.9;speechSynthesis.speak(u)}})</script>
 <details class="rounded-2xl border border-emerald-200 bg-white p-3">
 <summary class="cursor-pointer font-bold text-emerald-900">処理速度の目安（くわしく）</summary>
 <div class="mt-2">
@@ -1245,9 +1230,10 @@ const [k, u] = ms >= 1000 ? [1e-3, 's'] : ms >= 1 ? [1, 'ms'] : ms >= 1e-3 ? [1e
 return `${+(ms * k).toPrecision(4)}${u}`;
 };
 const fmtTime = ms => ms < CLOCK_RES ? `<${unitText(CLOCK_RES)}` : unitText(ms);
-const total = { load: 0, ocr: 0 };
-const totalText = () => `総合処理時間 ${fmtTime(total.load + total.ocr)}（読み込み ${fmtTime(total.load)}＋OCR ${total.ocr ? fmtTime(total.ocr) : 'なし'}）`;
-const VER = 'v0.67';
+const total = { load: 0, ocr: 0 }, pageEng = new WeakMap();
+const pageTime = page => { const [en, t0] = pageEng.get(page) || [], at = en?.results?.[page.pageNo]?.at; return at ? `開いてから ${fmtTime(at - t0)}` : `読み込み ${fmtTime(page.loadDurationSec * 1000)}`; };
+const totalText = () => total.pending ? `全ページを読み込み中…（最初の表示 ${fmtTime(total.first)}）` : `総合処理時間 ${fmtTime(total.load + total.ocr)}（読み込み ${fmtTime(total.load)}＋OCR ${total.ocr ? fmtTime(total.ocr) : 'なし'}）`;
+const VER = 'v0.69';
 const BENCH_ITEMS = [
 ['open', 'ファイルを開く（全体）'], ['textExtract', 'PDF文字抽出 1ページ'], ['pageRender', 'ページ描画 1ページ'],
 ['layout', '区域・レイアウト解析 1ページ'], ['ocrPage', 'OCR 1ページ'], ['slidePage', 'スライドOCR 1ページ'],
@@ -1683,7 +1669,7 @@ this.started[n] = 1;
 let r;
 try { r = await uhsplExtract(doc, n, helper); } catch (e) { r = { n, failed: true, ms: 0 }; }
 if (!r.failed) { bench.add('textExtract', r.ms); if (!helper) this.maybeHelp(r.ms); }
-this.finish(n, r);
+r.at = clock(); this.finish(n, r);
 if (clock() - last > 8) { await uhYield(); last = clock(); }
 }
 } finally { this.active--; }
@@ -1774,7 +1760,7 @@ const allRendered = () => Promise.all(appState.pages.map(p => p.ensureRender?.()
 async function handleFilesSelected(files, mode = 'new') {
 if (!files || files.length === 0) return;
 const selectedFiles = Array.from(files);
-const loadStart = clock();
+const loadStart = clock(), engines = [], seq = total.seq = (total.seq || 0) + 1; total.pending = false;
 if (mode === 'new' || !appState.pages.length) total.load = total.ocr = 0;
 
 try {
@@ -1843,7 +1829,7 @@ bases.forEach(base => { base.cacheKey = key; });
 const pages = bases.map(makePage);
 newPages.push(...pages);
 pages[0].ensureRender().then(renderAllViews); // 1ページ目の描画を先に依頼
-eng.start();
+eng.start(); engines.push(eng); total.pending = true; total.first = clock() - loadStart; pages.forEach(p => pageEng.set(p, [eng, loadStart]));
 showEarly();
 renderInBackground(pages, loadingTask, eng);
 }
@@ -1884,7 +1870,8 @@ appState.pages.push(...newPages);
 appState.currentPageIndex = pendingStartIndex;
 }
 
-total.load += clock() - loadStart;
+const prevLoad = total.load; total.first = clock() - loadStart; total.load = prevLoad + total.first; total.pending = engines.length > 0;
+if (engines.length) Promise.all(engines.map(e => e.done)).then(() => { if (seq !== total.seq) return; total.load = prevLoad + (clock() - loadStart); total.pending = false; renderPageOcrTimes(); });
 pendingLoadMode = mode;
 activateWorkspaceUI();
 renderAllViews();
@@ -2886,21 +2873,39 @@ out.push({ x0: x0 + 3, y0: y - fontH * 1.25, x1: x1 - 3, y1: y - 1, tag: 'u', di
 });
 return out;
 }
+/** 指定範囲にすでに文字(印刷・手書き)があるか。罫線は数えない */
+function hasWriting(src, x0, y0, x1, y1) {
+x0 = Math.max(0, Math.round(x0)); y0 = Math.max(0, Math.round(y0));
+const w = Math.min(src.width, Math.round(x1)) - x0, h = Math.min(src.height, Math.round(y1)) - y0;
+if (w < 4 || h < 4) return false;
+const c = hasWriting.c || (hasWriting.c = document.createElement('canvas')); c.width = w; c.height = h;
+const g = c.getContext('2d', { willReadFrequently: true, alpha: false }); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(src, x0, y0, w, h, 0, 0, w, h);
+const d = g.getImageData(0, 0, w, h).data, dk = new Uint8Array(w * h), row = new Int32Array(h), col = new Int32Array(w);
+for (let i = 0; i < dk.length; i++) if (d[i * 4] * 77 + d[i * 4 + 1] * 150 + d[i * 4 + 2] * 29 < 43520) { dk[i] = 1; row[i / w | 0]++; col[i % w]++; }
+let n = 0;
+for (let i = 0; i < dk.length; i++) if (dk[i] && row[i / w | 0] < w * 0.8 && col[i % w] < h * 0.8) n++;
+return n > Math.max(10, w * h * 0.015);
+}
 function findAutoBoxes(page) {
 const words = (page.ocrWords || []).filter(w => w.bbox && w.text), level = appState.autoLevel || 2;
 const src = page.baseCanvas, W = src.width, H = src.height, isV = w => w.ocrOrientation === 'vertical';
 const fontH = medianValue(words.map(w => isV(w) ? w.bbox.x1 - w.bbox.x0 : w.bbox.y1 - w.bbox.y0)) || 24;
 const out = [];
 const add = (x0, y0, x1, y1, tag, dir = 'horizontal') => {
+const r = [x0, y0, x1, y1];
 const thick = dir === 'vertical' ? x1 - x0 : y1 - y0;
 if (dir === 'horizontal' && !'cas'.includes(tag) && x1 - x0 < thick * 1.5) { y0 -= thick * 1.15; y1 -= thick * 1.15; x1 = x0 + thick * 2.2; } // 狭い括弧は文字に重ならないよう少し上に
 if (dir === 'vertical' && y1 - y0 < thick * 1.5) y1 = y0 + thick * 2.2;
-out.push({ x0, y0, x1, y1, tag, dir });
+out.push({ x0, y0, x1, y1, tag, dir, r });
 };
 for (const w of words) {
 const { x0, y0, x1, y1 } = w.bbox, vertical = isV(w), n = w.text.length;
 const cw = (x1 - x0) / n, ch = (y1 - y0) / n, h = y1 - y0;
 for (const m of w.text.matchAll(AUTO_BLANK)) {
+// カッコの内側にもう文字があれば置かない
+if (/^[（(［\[【「『〔〈]/.test(m[0]) && (vertical
+? hasWriting(src, x0 + (x1 - x0) * 0.15, y0 + m.index * ch + ch * 0.8, x1 - (x1 - x0) * 0.15, y0 + (m.index + m[0].length) * ch - ch * 0.8)
+: hasWriting(src, x0 + m.index * cw + h * 0.6, y0 + h * 0.15, x0 + (m.index + m[0].length) * cw - h * 0.6, y1 - h * 0.15))) continue;
 if (vertical) add(x0, y0 + m.index * ch, x1, y0 + (m.index + m[0].length) * ch, `v${m.index}`, 'vertical');
 else add(x0 + m.index * cw, y0, Math.max(x0 + (m.index + m[0].length) * cw, x0 + m.index * cw + h * 2), y1, `b${m.index}`);
 }
@@ -2916,6 +2921,12 @@ if (next && next.bbox.x0 - x1 > h * 0.15) add(x1, y0, next.bbox.x0, y1, 'p');
 }
 }
 try { findGeometricBlanks(page, words, fontH, level).forEach(b => out.push(b)); } catch (e) { console.error(e); }
+for (let i = out.length - 1; i >= 0; i--) {
+const b = out[i]; if (b.tag[0] === 'b' || b.tag[0] === 'v') continue;
+const [a0, b0, a1, b1] = b.r || [b.x0, b.y0, b.x1, b.y1], m = Math.max(3, Math.min(a1 - a0, b1 - b0) * 0.15);
+const mx = b.tag === 'p' ? Math.max(m, (b1 - b0) * 0.3) : m;
+if (hasWriting(src, a0 + mx, b0 + m, a1 - mx, b1 - m)) out.splice(i, 1);
+}
 out.sort((p, q) => p.y0 - q.y0 || p.x0 - q.x0);
 out.fontH = fontH; out.words = words;
 return out;
@@ -2967,6 +2978,19 @@ showToast(appState.autoTextBox ? `自動テキストボックスを${count}個�
 }
 
 /** テキストボックスを消す／元に戻す */
+/** Tab / Shift+Tab で次の入力欄へ移動（中身は選択されるので、そのまま打てば置き換わる） */
+window.addEventListener('keydown', e => {
+const cur = e.key === 'Tab' && document.activeElement?.closest?.('.annotation-item');
+if (!cur) return;
+const list = [...document.querySelectorAll('.annotation-item')].filter(n => n.offsetParent && n.querySelector('[contenteditable]'))
+.map(n => [n, n.getBoundingClientRect()]).sort((a, b) => a[1].top - b[1].top || a[1].left - b[1].left).map(a => a[0]);
+const next = list[(list.indexOf(cur) + (e.shiftKey ? -1 : 1) + list.length) % list.length];
+if (!next) return;
+e.preventDefault(); e.stopPropagation();
+const body = next.querySelector('[contenteditable]');
+next.scrollIntoView({ block: 'nearest' }); body.focus(); getSelection().selectAllChildren(body);
+}, true);
+
 const removedAnnos = [];
 function removeAnnotation(page, anno) {
 page.annotations = (page.annotations || []).filter(a => a.id !== anno.id);
@@ -5738,7 +5762,7 @@ let timeLabel;
 if (typeof page.ocrDurationSec === 'number') {
 timeLabel = fmtTime(page.ocrDurationSec * 1000);
 } else if (page.ocrMethod === 'pdf-text' && typeof page.loadDurationSec === 'number') {
-timeLabel = `読み込み ${fmtTime(page.loadDurationSec * 1000)}`;
+timeLabel = pageTime(page);
 } else {
 const statusLabels = { 'pdf-text': 'PDF文字データ', 'ocr-running': 'OCR中…', queued: '待機中', error: '失敗' };
 timeLabel = statusLabels[page.ocrMethod] || (page.ocrDone ? '計測なし' : '未実行');
@@ -6598,6 +6622,8 @@ showToast('テストモードを解除しました');
 }
 
 const NEWS = [
+['v0.69', ['処理時間の表示を修正（全ページがそろうまでを計測）', '使い方ガイドを図と読み上げボタン入りに作り直し']],
+['v0.68', ['自動テキストボックス：文字が書かれているカッコ・欄には置かないように', 'Tab / Shift+Tabで次の入力欄へ移動', 'OCRの高速化（読み取り解像度の調整・起動時の準備運転）']],
 ['v0.67', ['Tキーでマウスの位置にテキストボックスを追加（クリックでの追加は廃止）', '数式をそのまま入力できるようにし、aoOCR6.0を追加', '画面の描画順を見直しました']],
 ['v0.62', ['設定に「全体性能チェック」を追加し、詳しいログをコピー・保存できるようにしました']],
 ['v0.61', ['有料版の yomiyomi5.0〜6.0 の並列処理を、ページ量に合わせる方式に変えました','yomiyomi6.5 を追加し、FAST・PRO・MAX を切り替えられるようにしました']],
@@ -6772,7 +6798,7 @@ async function modelBytes(path){const db=await new Promise((ok,ng)=>{const r=ind
 let b=await req(st('readonly').get(path));if(b)return b;
 for(const host of [CDN,'https://unpkg.com/']){try{const r=await fetch(host+path);if(r.ok){b=await r.arrayBuffer();await req(st('readwrite').put(b,path));return b}}catch(e){}}throw Error('model')}
 let ppReady=null;
-setTimeout(()=>{try{if(ocrModel()!=='kaede')loadPP().catch(()=>{ppReady=null})}catch(e){}},1200);
+setTimeout(()=>{try{if(ocrModel()!=='kaede')loadPP().then(()=>{const c=document.createElement('canvas');c.width=640;c.height=160;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,640,160);g.fillStyle='#000';g.font='48px sans-serif';g.fillText('読み読み 123',40,100);shiden(c).catch(()=>{})},()=>{ppReady=null})}catch(e){}},1200);
 function loadPP(){return ppReady||(ppReady=(async()=>{const base=CDN+'onnxruntime-web@1.31.1/dist/';
 const gpu=!!(await navigator.gpu?.requestAdapter().catch(()=>null));
 if(!window.ort)await new Promise((ok,ng)=>{const t=document.createElement('script');t.src=base+(gpu?'ort.webgpu.min.js':'ort.min.js');t.onload=ok;t.onerror=ng;document.head.append(t)});
@@ -6808,7 +6834,7 @@ try{o=(await rec.run({[rec.inputNames[0]]:input}))[rec.outputNames[0]]}catch(e){
 const [,T,C]=o.dims,p=o.data;
 g.forEach((j,k)=>{const ch=dec(j,k,p,T,C,W2);j.ch=ch;if(cache.size>3000)cache.clear();cache.set(j.key,ch)});s+=n}
 const avg=a=>a.reduce((t,c)=>t+c[2],0)/(a.length||1);
-if((self.ppSide||960)>640)for(const j of todo){if(!j.ch.length||avg(j.ch)>=75)continue;
+if((self.ppSide||960)>960)for(const j of todo){if(!j.ch.length||avg(j.ch)>=75)continue;
 const d=(j.v?j.bw:j.bh)*.08,X=Math.max(0,j.x-(j.v?d:0)),Y=Math.max(0,j.y-(j.v?0:d)),bw=Math.min(W-X,j.bw+(j.v?2*d:0)),bh=Math.min(H-Y,j.bh+(j.v?0:2*d));
 const o=(await rec.run({[rec.inputNames[0]]:ppTensor(src,X,Y,bw,bh,j.cw,48,j.v,[.5,.5,.5],[.5,.5,.5])}))[rec.outputNames[0]],ch=dec(j,0,o.data,o.dims[1],o.dims[2],j.cw);
 if(avg(ch)>avg(j.ch)){Object.assign(j,{x:X,y:Y,bw,bh,ch});cache.set(j.key,ch)}}
@@ -6842,9 +6868,9 @@ if(cuts){const W=src.width,long=Math.max(W,src.height);return(await Promise.all(
 const n=solo?Math.max(1,free.length):1,r=await Promise.all(Array.from({length:n},async(_,k)=>one(await createImageBitmap(src),side,raw,[k,n])));return n>1?r.flat().sort((a,b)=>a.i-b.i):r[0]}}
 let gpuBusy=0,gpuQueue=Promise.resolve();
 async function shiden(src,ink){const P=await loadPP(),mode=ocrModel(),long=Math.max(src.width,src.height),
-base={fast:640,pro:1280,max:960}[mode]||{speed:736,max:1280}[appState.ocrAccuracy]||960,
+base={fast:640,pro:1280,max:960}[mode]||{speed:640,max:1280}[appState.ocrAccuracy]||832,
 th=mode==='pro'||mode==='shiden'&&appState.ocrAccuracy==='max'?0:estimateTextHeight(ink||(ink=analyzePageInk(src))),
-side=th?Math.min(base,Math.max(mode==='fast'?480:640,Math.round(long*(mode==='fast'?22:28)/th))):base;
+side=th?Math.min(base,Math.max(mode==='fast'||appState.ocrAccuracy==='speed'?480:640,Math.round(long*(mode==='fast'||appState.ocrAccuracy!=='max'?22:28)/th))):base;
 const run=async side=>{const solo=appState.pages.filter(p=>/queued|running/.test(p.ocrMethod)).length<2;
 if(P.pool)return P.pool(src,side,self.noLineCache,solo,ink);
 if(gpuBusy&&!solo&&P.makeCpu){if(!P.cpuTry){P.cpuTry=1;P.makeCpu().then(f=>P.cpu=f).catch(console.warn)}if(P.cpu)return P.cpu(src,side,self.noLineCache,false)}
