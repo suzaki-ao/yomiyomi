@@ -9,7 +9,7 @@ P.getItem=function(k){return this===ls&&m.has(String(k))?m.get(String(k)):g.call
 P.setItem=function(k,v){if(this!==ls)return s.call(this,k,v);try{s.call(this,k,v);m.delete(String(k))}catch(e){m.set(String(k),String(v))}};
 P.removeItem=function(k){if(this===ls)m.delete(String(k));r.call(this,k)}}catch(e){}})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>読み読み v0.70</title>
+<title>読み読み v0.71</title>
 <link rel="preconnect" href="https://cdnjs.cloudflare.com">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -709,7 +709,7 @@ Apple Pencil・指・マウスで直接メモや筆算を書き込めます。�
 </div>
 
 <div class="bg-blue-50 border border-blue-200 rounded-xl p-3 text-xs text-blue-900 leading-relaxed">
-プリントの<strong>書きこみたい場所をタップ（クリック）</strong>するか、下のボタンを押して追加できます。<br><span class="font-bold">ショートカット：Ctrl + Alt + T</span>
+<span class="yy-pc">書きたい場所にマウスを置いて<strong>Tキー</strong>を押すか、下のボタンを押して追加できます。<br><span class="font-bold">ショートカット：Ctrl + Alt + T</span></span><span class="yy-mob">右下の<strong>＋ボタン</strong>を押してから書きたい場所をタップするか、下のボタンを押して追加できます。</span>
 </div>
 
 <div>
@@ -1234,7 +1234,7 @@ const fmtTime = ms => ms < CLOCK_RES ? `<${unitText(CLOCK_RES)}` : unitText(ms);
 const total = { load: 0, ocr: 0 }, pageEng = new WeakMap();
 const pageTime = page => { const [en, t0] = pageEng.get(page) || [], at = en?.results?.[page.pageNo]?.at; return at ? `開いてから ${fmtTime(at - t0)}` : `読み込み ${fmtTime(page.loadDurationSec * 1000)}`; };
 const totalText = () => total.pending ? `全ページを読み込み中…（最初の表示 ${fmtTime(total.first)}）` : `総合処理時間 ${fmtTime(total.load + total.ocr)}（読み込み ${fmtTime(total.load)}＋OCR ${total.ocr ? fmtTime(total.ocr) : 'なし'}）`;
-const VER = 'v0.70';
+const VER = 'v0.71';
 const BENCH_ITEMS = [
 ['open', 'ファイルを開く（全体）'], ['textExtract', 'PDF文字抽出 1ページ'], ['pageRender', 'ページ描画 1ページ'],
 ['layout', '区域・レイアウト解析 1ページ'], ['ocrPage', 'OCR 1ページ'], ['slidePage', 'スライドOCR 1ページ'],
@@ -6634,7 +6634,7 @@ showToast('テストモードを解除しました');
 }
 
 const NEWS = [
-['v0.70',['使い方ガイドを「図説」と「文章」で切り替えできるようにし、文章も読み上げできます', 'HTML版はiPhone・iPad・Androidに合わせて、＋ボタンや音声モデルを切り替えます']],['v0.69', ['処理時間の表示を修正（全ページがそろうまでを計測）', '使い方ガイドを図と読み上げボタン入りに作り直し']],
+['v0.71',['スマホ・タブレットでは、操作の説明をタップ用に直しました', '文字パネルの古い説明（クリックで追加）を直しました']],['v0.70',['使い方ガイドを「図説」と「文章」で切り替えできるようにし、文章も読み上げできます', 'HTML版はiPhone・iPad・Androidに合わせて、＋ボタンや音声モデルを切り替えます']],['v0.69', ['処理時間の表示を修正（全ページがそろうまでを計測）', '使い方ガイドを図と読み上げボタン入りに作り直し']],
 ['v0.68', ['自動テキストボックス：文字が書かれているカッコ・欄には置かないように', 'Tab / Shift+Tabで次の入力欄へ移動', 'OCRの高速化（読み取り解像度の調整・起動時の準備運転）']],
 ['v0.67', ['Tキーでマウスの位置にテキストボックスを追加（クリックでの追加は廃止）', '数式をそのまま入力できるようにし、aoOCR6.0を追加', '画面の描画順を見直しました']],
 ['v0.62', ['設定に「全体性能チェック」を追加し、詳しいログをコピー・保存できるようにしました']],
@@ -7123,6 +7123,15 @@ document.body.appendChild(b);
 }
 })();
 </script>
+<style>.yy-mob{display:none}.yy-touch .yy-mob{display:inline}.yy-touch .yy-pc{display:none}.g-say{white-space:nowrap;flex-shrink:0;align-self:flex-start}</style>
+<script>(()=>{if((window.YY_OS||'pc')==='pc')return;document.documentElement.classList.add('yy-touch');
+const R=[[' (Ctrl+Alt+T)',''],['ドラッグでなぞると','指でなぞると'],['左右にドラッグして','左右になぞって'],['クリックで','タップで'],['（ダブルクリックでも）',''],['（Ctrl+Zで元に戻せます）','']];
+const f=s=>R.reduce((t,[a,b])=>t.split(a).join(b),s);
+const fix=n=>{if(n.nodeType===3){const t=f(n.data);if(t!==n.data)n.data=t;return}if(n.nodeType!==1||n.tagName==='SCRIPT')return;for(const a of['title','placeholder']){const v=n.getAttribute(a);if(v&&f(v)!==v)n.setAttribute(a,f(v))}n.childNodes.forEach(fix)};
+fix(document.body);
+document.addEventListener('click',e=>{const h=document.documentElement.classList;if(!h.contains('yy-placing')||!h.contains('iphone-device')||!e.target.closest('#primaryStage,#pinnedStage'))return;setTimeout(()=>{const p=document.getElementById('editorSidePanel');p.classList.add('hidden');p.classList.remove('flex');document.querySelector('[data-editing]')?.scrollIntoView({block:'nearest',inline:'nearest'})})},true);
+new MutationObserver(l=>l.forEach(m=>m.type==='childList'?m.addedNodes.forEach(fix):fix(m.target))).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['title','placeholder']});
+})();</script>
 </body>
 </html>
 
