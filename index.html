@@ -9,7 +9,7 @@ P.getItem=function(k){return this===ls&&m.has(String(k))?m.get(String(k)):g.call
 P.setItem=function(k,v){if(this!==ls)return s.call(this,k,v);try{s.call(this,k,v);m.delete(String(k))}catch(e){m.set(String(k),String(v))}};
 P.removeItem=function(k){if(this===ls)m.delete(String(k));r.call(this,k)}}catch(e){}})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>読み読み v0.72</title>
+<title>読み読み v0.74</title>
 <link rel="preconnect" href="https://cdnjs.cloudflare.com">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -1234,7 +1234,7 @@ const fmtTime = ms => ms < CLOCK_RES ? `<${unitText(CLOCK_RES)}` : unitText(ms);
 const total = { load: 0, ocr: 0 }, pageEng = new WeakMap();
 const pageTime = page => { const [en, t0] = pageEng.get(page) || [], at = en?.results?.[page.pageNo]?.at; return at ? `開いてから ${fmtTime(at - t0)}` : `読み込み ${fmtTime(page.loadDurationSec * 1000)}`; };
 const totalText = () => total.pending ? `全ページを読み込み中…（最初の表示 ${fmtTime(total.first)}）` : `総合処理時間 ${fmtTime(total.load + total.ocr)}（読み込み ${fmtTime(total.load)}＋OCR ${total.ocr ? fmtTime(total.ocr) : 'なし'}）`;
-const VER = 'v0.72';
+const VER = 'v0.74';
 const BENCH_ITEMS = [
 ['open', 'ファイルを開く（全体）'], ['textExtract', 'PDF文字抽出 1ページ'], ['pageRender', 'ページ描画 1ページ'],
 ['layout', '区域・レイアウト解析 1ページ'], ['ocrPage', 'OCR 1ページ'], ['slidePage', 'スライドOCR 1ページ'],
@@ -6634,6 +6634,7 @@ showToast('テストモードを解除しました');
 }
 
 const NEWS = [
+['v0.74',['DLCマーケットプレイスを追加（翻訳DLCは開発中）','画像・動画・グラフの挿入を追加']],
 ['v0.72',['iPadは、キーボードがある場合とない場合で使い方と操作を分けました（使い方ガイドで「自動・あり・なし」を選べます）', 'トラックパッドがなくても、タップした場所にTキーで入力欄を出せます', '文字パネルを開いているときに、＋ボタンが重ならないようにしました']],['v0.71',['スマホ・タブレットでは、操作の説明をタップ用に直しました', '文字パネルの古い説明（クリックで追加）を直しました']],['v0.70',['使い方ガイドを「図説」と「文章」で切り替えできるようにし、文章も読み上げできます', 'HTML版はiPhone・iPad・Androidに合わせて、＋ボタンや音声モデルを切り替えます']],['v0.69', ['処理時間の表示を修正（全ページがそろうまでを計測）', '使い方ガイドを図と読み上げボタン入りに作り直し']],
 ['v0.68', ['自動テキストボックス：文字が書かれているカッコ・欄には置かないように', 'Tab / Shift+Tabで次の入力欄へ移動', 'OCRの高速化（読み取り解像度の調整・起動時の準備運転）']],
 ['v0.67', ['Tキーでマウスの位置にテキストボックスを追加（クリックでの追加は廃止）', '数式をそのまま入力できるようにし、aoOCR6.0を追加', '画面の描画順を見直しました']],
@@ -7169,6 +7170,52 @@ pending=st;st.dispatchEvent(new PointerEvent('pointermove',{clientX:x,clientY:y}
 addEventListener('keydown',e=>{if(pending&&e.defaultPrevented)[...pending.querySelectorAll('.annotation-item')].pop()?._startEdit?.();pending=null});
 apply();
 })();</script>
+<script>(()=>{const D=document,$=i=>D.getElementById(i),E=(t,p={},...c)=>{const e=Object.assign(D.createElement(t),p);e.append(...c);return e};
+const isTest=()=>($('testModeLabel')?.textContent||'').includes('テスト中');
+D.head.append(E('style',{textContent:`body.yy-test :is(#btnOpenHome,#btnOpenSettings,#btnHomeSettings,#btnOpenHelpPage,#btnOpenTermsModal,#homePage,#settingsPage,#helpPage,#termsCreditModal,.yy-x){display:none!important}
+.yy-btn{font-size:11px;font-weight:700;padding:6px 10px;border:1px solid #94a3b8;border-radius:12px;background:#fff;color:#0f172a;cursor:pointer}
+.yy-panel{position:fixed;top:60px;right:8px;z-index:9000;display:flex;flex-direction:column;gap:6px;padding:10px;background:#f8fafc;color:#0f172a;border:1px solid #94a3b8;border-radius:12px;width:min(320px,94vw);max-height:80vh;overflow:auto}.yy-panel[hidden]{display:none}
+.yy-box{position:fixed;left:40px;top:100px;width:320px;height:240px;z-index:8000;background:#fff;color:#0f172a;border:1px solid #64748b;resize:both;overflow:hidden;min-width:120px;min-height:80px}
+.yy-bar{display:flex;justify-content:space-between;background:#e2e8f0;cursor:move;touch-action:none;padding:2px 6px;font-size:12px}
+.yy-box>img,.yy-box>video,.yy-box>svg{width:100%;height:calc(100% - 24px);object-fit:contain}`}));
+const box=(title,node)=>{const x=E('button',{textContent:'✕',title:'削除'}),bar=E('div',{className:'yy-bar'},title,x),b=E('div',{className:'yy-box yy-x'},bar,node);
+x.onclick=()=>b.remove();
+bar.onpointerdown=e=>{if(e.target===x)return;const dx=e.clientX-b.offsetLeft,dy=e.clientY-b.offsetTop;bar.setPointerCapture(e.pointerId);bar.onpointermove=m=>{b.style.left=m.clientX-dx+'px';b.style.top=Math.max(0,m.clientY-dy)+'px'};bar.onpointerup=()=>bar.onpointermove=null};D.body.append(b)};
+const pick=tag=>{const i=E('input',{type:'file',accept:(tag==='img'?'image':'video')+'/*'});i.onchange=()=>{const f=i.files[0];if(f&&!isTest())box(f.name,E(tag,{src:URL.createObjectURL(f),controls:true}))};i.click()};
+const graph=line=>{const s=prompt('「項目:数値」をカンマで区切って入力','国語:80,数学:65,英語:90');if(!s||isTest())return;
+const d=s.normalize('NFKC').split(/[,、\n]/).map(p=>p.split(':')).filter(p=>p[1]?.trim()&&+p[1]>=0);
+if(!d.length)return alert('「国語:80,数学:65」の形（0以上の数値）で入力してください');
+const S=(t,a,x='')=>{const e=D.createElementNS('http://www.w3.org/2000/svg',t);for(const k in a)e.setAttribute(k,a[k]);e.textContent=x;return e};
+const g=S('svg',{viewBox:'0 0 320 200'}),max=Math.max(1,...d.map(p=>+p[1])),w=320/d.length,pts=[];
+d.forEach(([n,v],i)=>{const h=v/max*150,cx=w*i+w/2,y=170-h;pts.push(cx+','+y);
+g.append(line?S('circle',{cx,cy:y,r:3,fill:'#2563eb'}):S('rect',{x:cx-w*.3,y,width:w*.6,height:h,fill:'#2563eb'}),S('text',{x:cx,y:y-5,'text-anchor':'middle','font-size':11},+v),S('text',{x:cx,y:188,'text-anchor':'middle','font-size':11},n.trim()))});
+if(line)g.append(S('polyline',{points:pts.join(' '),fill:'none',stroke:'#2563eb','stroke-width':2}));box(line?'折れ線グラフ':'棒グラフ',g)};
+const B=(t,f)=>E('button',{type:'button',className:'yy-btn',textContent:t,onclick:f});
+const panel=E('div',{className:'yy-panel yy-x',hidden:true},B('画像',()=>pick('img')),B('動画',()=>pick('video')),B('棒グラフ',()=>graph()),B('折れ線グラフ',()=>graph(true)));
+const tab=B('＋挿入',()=>panel.hidden=!panel.hidden);tab.classList.add('yy-x');$('btnToggleTestMode').before(tab);D.body.append(panel);
+const sync=()=>{const t=isTest();D.body.classList.toggle('yy-test',t);if(t){panel.hidden=true;D.querySelectorAll('.yy-box video').forEach(v=>v.pause())}dispatchEvent(new CustomEvent('yy-testmode',{detail:t}))};
+new MutationObserver(sync).observe($('testModeLabel'),{childList:true,characterData:true,subtree:true});sync()})();
+</script>
+<script>(()=>{const ADMIN=false,HASH='f58302df72a72326cfe20b3992c5a1ab6730806dcc10358f5db5a0e75daac616',KEY='yy-dlc-translate',D=document,E=(t,p={},...c)=>{const e=Object.assign(D.createElement(t),p);e.append(...c);return e};
+const msg=E('div'),panel=E('div',{className:'yy-panel yy-x',hidden:true},E('b',{textContent:'DLCマーケットプレイス'}),E('div',{textContent:'翻訳DLC：開いたPDF・画像を翻訳してページに反映します（開発中）'}),E('button',{className:'yy-btn',disabled:true,textContent:'購入（準備中）'}),msg);
+if(ADMIN){const load=async code=>{const h=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(code)))].map(x=>x.toString(16).padStart(2,'0')).join('');
+if(h!==HASH)return false;D.head.append(E('script',{textContent:code}));msg.textContent='翻訳DLCを追加済みです';return true};
+const file=E('input',{type:'file',accept:'.js'});file.onchange=async()=>{const f=file.files[0];if(!f)return;const c=await f.text();if(await load(c))try{localStorage.setItem(KEY,c)}catch{}else msg.textContent='正規のDLCファイルではありません'};
+panel.append(E('div',{textContent:'管理者用：DLCファイル（.js）を追加'}),file,E('button',{className:'yy-btn',textContent:'DLCを削除',onclick:()=>{localStorage.removeItem(KEY);location.reload()}}));
+try{const s=localStorage.getItem(KEY);s&&load(s).then(ok=>ok||(msg.textContent='保存済みのDLCは旧版です。新しい.jsを追加してください'))}catch{}}
+D.getElementById('btnToggleTestMode').before(E('button',{type:'button',className:'yy-btn yy-x',textContent:'DLCストア',onclick:()=>panel.hidden=!panel.hidden}));D.body.append(panel)})();
+</script>
+<script>(()=>{const D=document;
+D.head.append(Object.assign(D.createElement('style'),{textContent:'.yy-close{position:sticky;top:0;align-self:flex-end;flex:none;width:36px;height:36px;border:0;border-radius:50%;background:#e11d48;color:#fff;font-size:18px;cursor:pointer}'}));
+const closeAll=keep=>D.querySelectorAll('.yy-panel').forEach(p=>{if(p!==keep)p.hidden=true});
+const add=p=>{if(!p.classList?.contains('yy-panel'))return;
+p.prepend(Object.assign(D.createElement('button'),{type:'button',className:'yy-close',textContent:'✕',title:'閉じる（Escでも閉じます）',onclick:()=>p.hidden=true}));
+new MutationObserver(()=>p.hidden||closeAll(p)).observe(p,{attributes:true,attributeFilter:['hidden']})};
+D.querySelectorAll('.yy-panel').forEach(add);
+new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(add))).observe(D.body,{childList:true});
+addEventListener('keydown',e=>{if(e.key==='Escape')closeAll()},true);
+addEventListener('pointerdown',e=>{if(!e.target.closest?.('.yy-panel,.yy-btn'))closeAll()},true)})();
+</script>
 </body>
 </html>
 
